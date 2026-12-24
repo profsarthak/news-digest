@@ -2,7 +2,7 @@ import Parser from "rss-parser";
 import type { Article } from "./types";
 import { classify, FEEDS, isJunk, type Feed } from "./sources";
 
-const KEEP_HOURS = 96;
+export const KEEP_HOURS = 96;
 const BLURB_CHARS = 240;
 
 const ENTITIES: Record<string, string> = {

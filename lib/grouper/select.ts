@@ -72,7 +72,10 @@ function toStory(articles: Article[], topic: Group["topic"]): Story {
 }
 
 const SOFT_NEWS = /consumer|refund|ordered to pay|wins rs|viral|salary|meet the|who is /i;
-const MARKET_WRAP = /sensex|nifty|rupee|markets? |rbi|inflation/i;
+const BIG_PICTURE =
+  /sensex|nifty|rupee|crude|\b(rbi|sebi|gst|gdp|fdi|msmes?|govt|centre|cabinet|parliament|budget|tariffs?|exports?|imports?|insolvency)\b|inflation|trade (deal|pact|truce)/i;
+/** Mint's teasers: "Beating all odds! ... Should you worry?" */
+const TEASER = /[?!]|here's|what (we|to) know|explained$/i;
 const GADGETS = /phone|laptop|soundbar|earbuds|leak|unveil|battery life|color ?os/i;
 
 /** Importance without a paid model: who covered it, how much, and how fresh. */
@@ -88,7 +91,8 @@ function scoreOf(articles: Article[], topic: Group["topic"], now: number): numbe
     if (articles.every((a) => isRegional(a.url) || path(a).includes("/legal-news/"))) s -= 1;
   }
   if (topic === "money") {
-    if (articles.some((a) => MARKET_WRAP.test(a.title))) s += 0.75;
+    if (articles.some((a) => BIG_PICTURE.test(a.title))) s += 0.75;
+    if (articles.every((a) => TEASER.test(a.title))) s -= 1;
     if (articles.every((a) => GADGETS.test(a.title))) s -= 1.5;
   }
   if (topic === "explained" && articles.every((a) => /explained-(culture|sports)/.test(path(a)))) s -= 1;
@@ -98,19 +102,21 @@ function scoreOf(articles: Article[], topic: Group["topic"], now: number): numbe
 /** Mint's corners, so four money stories are not four company results. */
 function corner(a: Article): string {
   const top = path(a).split("/")[1];
-  return top === "industry" || top === "money" ? "companies" : top;
+  if (top === "industry" || top === "money") return "companies";
+  return top === "news" || top === "politics" ? "economy" : top;
 }
 
-/** Takes the best of each bucket first, then fills up with the next best. */
-function pickAcross(groups: Group[], count: number, bucket: (g: Group) => string): Group[] {
-  const seen = new Set<string>();
-  const firsts = groups.filter((g) => {
-    if (g.score < 0 || seen.has(bucket(g))) return false;
-    seen.add(bucket(g));
-    return true;
-  });
-  const order = [...firsts, ...groups.filter((g) => !firsts.includes(g))];
-  return order.slice(0, count).sort((a, b) => b.score - a.score);
+/** Best first, but each earlier pick from the same bucket costs a point. */
+function pickVaried(groups: Group[], count: number, bucket: (g: Group) => string): Group[] {
+  const left = [...groups];
+  const picks: Group[] = [];
+  while (picks.length < count && left.length) {
+    const worth = (g: Group) => g.score - picks.filter((p) => bucket(p) === bucket(g)).length;
+    const best = left.reduce((a, b) => (worth(b) > worth(a) ? b : a));
+    picks.push(best);
+    left.splice(left.indexOf(best), 1);
+  }
+  return picks.sort((a, b) => b.score - a.score);
 }
 
 function pickOpinion(pieces: Article[], count: number): Article[] {
@@ -141,21 +147,22 @@ export type BuildInput = {
 export function buildList({ groups, opinion, previous, date, slot, now }: BuildInput): ReadingList {
   const t = now.getTime();
   const within = (a: Article, hours: number) => t - time(a) <= hours * HOUR;
+  const isFresh = (a: Article) => within(a, a.kind === "explained" ? EXPLAINED_HOURS : NEWS_HOURS);
   const given = new Set(
     previous.flatMap((l) => l.sections.flatMap((s) => s.stories.flatMap((x) => [x.lead, ...x.also].map((a) => a.url)))),
   );
 
   const fresh: Group[] = [];
   const updates: Story[] = [];
-  for (const articles of groups) {
-    const topic = topicOf(articles);
-    const hours = topic === "explained" ? EXPLAINED_HOURS : NEWS_HOURS;
-    if (!articles.some((a) => within(a, hours))) continue;
-    if (articles.some((a) => given.has(a.url))) {
-      const unseen = articles.filter((a) => !given.has(a.url) && within(a, hours));
+  for (const group of groups) {
+    const articles = group.filter(isFresh);
+    if (articles.length === 0) continue;
+    if (group.some((a) => given.has(a.url))) {
+      const unseen = articles.filter((a) => !given.has(a.url));
       if (unseen.length) updates.push({ ...toStory(unseen, topicOf(unseen)), update: true });
       continue;
     }
+    const topic = topicOf(articles);
     fresh.push({ articles, topic, score: scoreOf(articles, topic, t), story: toStory(articles, topic) });
   }
   fresh.sort((a, b) => b.score - a.score || newestFirst(a.story.lead, b.story.lead));
@@ -168,13 +175,13 @@ export function buildList({ groups, opinion, previous, date, slot, now }: BuildI
   const pickers: Partial<Record<SectionKey, (count: number) => Story[]>> = {
     news: (count) => ofTopic("news").slice(0, count).map((g) => g.story),
     explained: (count) =>
-      pickAcross(
+      pickVaried(
         ofTopic("explained").filter((g) => g.story.lead.paper === "The Indian Express"),
         count,
         (g) => path(g.story.lead).split("/")[3],
       ).map((g) => g.story),
     money: (count) =>
-      pickAcross(
+      pickVaried(
         ofTopic("money").filter((g) => g.story.lead.paper === "Mint"),
         count,
         (g) => corner(g.story.lead),

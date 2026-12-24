@@ -142,3 +142,27 @@ test("a missing Text & Context piece is replaced by another Hindu opinion", () =
   const l = build({ slot: "morning", opinion: [art(TH, "editorial"), art(TH, "oped"), art(TH, "editorial"), art(IE, "opinion")] });
   assert.deepEqual(section(l, "opinion").map((s) => s.lead.kind).sort(), ["editorial", "editorial", "oped"]);
 });
+
+test("variety never bumps a story that all three papers carried", () => {
+  const bank = [art(MT, "money", { path: "companies/" }), art(IE, "money", { path: "business/" }), art(TH, "money", { path: "business/" })];
+  const startups = [art(MT, "money", { path: "companies/" }), art(IE, "money", { path: "business/" }), art(TH, "money", { path: "business/" })];
+  const others = ["economy/", "market/", "technology/"].map((path) => [art(MT, "money", { path }), art(IE, "money", { path: "business/" })]);
+  const money = section(build({ groups: [bank, startups, ...others] }), "money").map((s) => s.lead.url);
+  assert.ok(money.includes(bank[0].url) && money.includes(startups[0].url));
+});
+
+test("opens a fresh version, not yesterday's, and drops stale copies", () => {
+  const stale = art(IE, "news", { path: "india/", hoursAgo: 30 });
+  const newer = art(TH, "news", { hoursAgo: 2 });
+  const [story] = section(build({ groups: [[stale, newer]] }), "news");
+  assert.equal(story.lead.url, newer.url);
+  assert.deepEqual(story.also, []);
+});
+
+test("a policy story beats a teasing headline", () => {
+  const groups = [
+    [art(MT, "money", { path: "market/", title: "Beating all odds! Nifty Pharma rallies 38%: Will the gains hold in 2027?", hoursAgo: 1 })],
+    [art(MT, "money", { path: "economy/", title: "Govt weighs negative list for creditors to expedite group insolvency", hoursAgo: 9 })],
+  ];
+  assert.match(section(build({ groups }), "money")[0].lead.title, /insolvency/);
+});
