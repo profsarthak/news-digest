@@ -1,0 +1,144 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { buildList } from "../lib/grouper/select";
+import type { Article, Kind, Paper, ReadingList } from "../lib/grouper/types";
+
+const NOW = new Date("2026-12-24T17:00:00+05:30");
+const IE = "The Indian Express", TH = "The Hindu", MT = "Mint";
+const BASE: Record<Paper, string> = {
+  [IE]: "https://indianexpress.com/article/",
+  [TH]: "https://www.thehindu.com/",
+  [MT]: "https://www.livemint.com/",
+} as Record<Paper, string>;
+
+let n = 0;
+function art(paper: Paper, kind: Kind, over: Partial<Article> & { path?: string; hoursAgo?: number } = {}): Article {
+  const { path = "x/", hoursAgo = 2, ...rest } = over;
+  n++;
+  return {
+    url: `${BASE[paper]}${path}story-${n}/`,
+    title: `Story ${n}`,
+    blurb: "",
+    paper,
+    kind,
+    publishedAt: new Date(NOW.getTime() - hoursAgo * 3_600_000).toISOString(),
+    ...rest,
+  };
+}
+const many = <T>(k: number, f: () => T) => Array.from({ length: k }, f);
+
+/** A full day: enough of everything for either slot. */
+function fullDay() {
+  return {
+    groups: [
+      ...many(8, () => [art(IE, "news", { path: "india/" })]),
+      ...many(3, () => [art(IE, "news", { path: "india/" }), art(TH, "news"), art(MT, "news")]),
+      ...many(4, () => [art(IE, "explained", { path: "explained/explained-global/" })]),
+      ...["economy/", "market/", "technology/", "companies/", "companies/", "economy/"].map((path) => [art(MT, "money", { path })]),
+    ],
+    opinion: [
+      ...many(3, () => art(TH, "editorial")),
+      ...many(3, () => art(TH, "oped", { path: "opinion/op-ed/" })),
+      ...many(2, () => art(TH, "textcontext")),
+      ...many(3, () => art(IE, "opinion")),
+    ],
+  };
+}
+const build = (over: Partial<Parameters<typeof buildList>[0]> = {}) =>
+  buildList({ ...fullDay(), previous: [], date: "2026-12-24", slot: "evening", now: NOW, ...over });
+const shape = (l: ReadingList) => l.sections.map((s) => [s.key, s.stories.length]);
+const urls = (l: ReadingList, part: "sections" | "rest") =>
+  l[part].flatMap((s) => s.stories.flatMap((x) => [x.lead, ...x.also].map((a) => a.url)));
+const section = (l: ReadingList, key: string) => l.sections.find((s) => s.key === key)!.stories;
+
+test("evening is news, explained and money, in about 35 minutes", () => {
+  const l = build();
+  assert.deepEqual(shape(l), [["news", 4], ["explained", 2], ["money", 4]]);
+  assert.equal(l.minutes, 34);
+});
+
+test("morning is news and The Hindu's opinion, in about 25 minutes", () => {
+  const l = build({ slot: "morning" });
+  assert.deepEqual(shape(l), [["news", 3], ["opinion", 3]]);
+  assert.equal(l.minutes, 23);
+  assert.deepEqual(section(l, "opinion").map((s) => s.lead.kind), ["editorial", "oped", "textcontext"]);
+  assert.ok(section(l, "opinion").every((s) => s.lead.paper === TH));
+});
+
+test("every article appears exactly once, picked or not", () => {
+  const day = fullDay();
+  for (const slot of ["morning", "evening"] as const) {
+    const l = build({ ...day, slot });
+    const all = [...urls(l, "sections"), ...urls(l, "rest")];
+    assert.equal(new Set(all).size, all.length, "no repeats");
+    assert.equal(all.length, [...day.groups.flat(), ...day.opinion].length, "nothing lost");
+  }
+});
+
+test("stories that more papers carried come first", () => {
+  const big = [art(TH, "news"), art(IE, "news", { path: "india/" }), art(MT, "news")];
+  const l = build({ groups: [...many(9, () => [art(IE, "news", { path: "india/" })]), big] });
+  assert.equal(section(l, "news")[0].lead.url, big[1].url, "and the Express version is the one to open");
+  assert.equal(section(l, "news")[0].also.length, 2);
+});
+
+test("money stories open in Mint and are not all from one corner", () => {
+  const groups = [
+    ...many(6, () => [art(MT, "money", { path: "companies/" })]),
+    [art(IE, "money", { path: "business/" }), art(MT, "money", { path: "economy/" })],
+    [art(MT, "money", { path: "market/" })],
+    [art(MT, "money", { path: "technology/" })],
+  ];
+  const money = section(build({ groups }), "money");
+  assert.ok(money.every((s) => s.lead.paper === MT));
+  const corners = money.map((s) => new URL(s.lead.url).pathname.split("/")[1]);
+  assert.deepEqual([...corners].sort(), ["companies", "economy", "market", "technology"]);
+});
+
+test("the evening never repeats a morning story, even through another paper", () => {
+  const morningCopy = art(IE, "news", { path: "india/", hoursAgo: 12 });
+  const first = build({ slot: "morning", groups: [[morningCopy]], now: new Date(NOW.getTime() - 10 * 3_600_000) });
+  assert.equal(section(first, "news").length, 1);
+  const later = art(TH, "news", { hoursAgo: 1 });
+  const second = build({ groups: [[morningCopy, later], ...fullDay().groups], previous: [first] });
+  assert.ok(!urls(second, "sections").includes(later.url));
+  const updates = second.rest.find((s) => s.key === "updates")!.stories;
+  assert.deepEqual([updates[0].lead.url, updates[0].update], [later.url, true]);
+});
+
+test("a story already given with nothing new is left out entirely", () => {
+  const a = art(IE, "news", { path: "india/", hoursAgo: 12 });
+  const first = build({ slot: "morning", groups: [[a]], now: new Date(NOW.getTime() - 10 * 3_600_000) });
+  const second = build({ groups: [[a]], opinion: [], previous: [first] });
+  assert.deepEqual([...urls(second, "sections"), ...urls(second, "rest")], []);
+});
+
+test("an Explained piece on a main story is linked there, not listed twice", () => {
+  const why = art(IE, "explained", { path: "explained/explained-law/" });
+  const big = [art(IE, "news", { path: "india/" }), art(TH, "news"), art(MT, "news"), why];
+  const l = build({ groups: [big, ...many(3, () => [art(IE, "explained", { path: "explained/explained-global/" })])] });
+  assert.ok(section(l, "news")[0].also.some((a) => a.url === why.url));
+  assert.ok(section(l, "explained").every((s) => s.lead.url !== why.url));
+});
+
+test("old news is not picked", () => {
+  const stale = art(IE, "news", { path: "india/", hoursAgo: 40 });
+  const l = build({ groups: [[stale]], opinion: [] });
+  assert.deepEqual(urls(l, "sections"), []);
+});
+
+test("one paper missing: named, and the list still fills from the others", () => {
+  const groups = [
+    ...many(6, () => [art(TH, "news")]),
+    ...many(5, () => [art(MT, "money", { path: "economy/" })]),
+  ];
+  const l = build({ groups, opinion: [art(TH, "editorial")] });
+  assert.deepEqual(l.missingPapers, [IE]);
+  assert.deepEqual(shape(l), [["news", 4], ["money", 4]]);
+  assert.ok(section(l, "news").every((s) => s.lead.paper === TH));
+});
+
+test("a missing Text & Context piece is replaced by another Hindu opinion", () => {
+  const l = build({ slot: "morning", opinion: [art(TH, "editorial"), art(TH, "oped"), art(TH, "editorial"), art(IE, "opinion")] });
+  assert.deepEqual(section(l, "opinion").map((s) => s.lead.kind).sort(), ["editorial", "editorial", "oped"]);
+});
