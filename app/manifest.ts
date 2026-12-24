@@ -2,10 +2,12 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
+    // Keeps already-installed copies updating now that start_url has moved.
+    id: "/",
     name: "NewsDigest",
     short_name: "NewsDigest",
-    description: "Your daily news, compiled and explained.",
-    start_url: "/",
+    description: "One finite news list each morning and evening.",
+    start_url: "/today",
     display: "standalone",
     background_color: "#edece3",
     theme_color: "#edece3",

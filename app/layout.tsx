@@ -24,7 +24,7 @@ const spaceMono = Space_Mono({
 
 export const metadata: Metadata = {
   title: "NewsDigest",
-  description: "Your daily news, compiled and explained.",
+  description: "One finite news list each morning and evening.",
   appleWebApp: { capable: true, title: "NewsDigest", statusBarStyle: "default" },
   icons: { apple: "/apple-icon.png" },
 };

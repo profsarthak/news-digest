@@ -1,9 +1,9 @@
 // Minimal offline-capable service worker for NewsDigest.
 // - App shell + static assets: cache-first.
 // - Navigations & digest data: network-first, falling back to cache so a
-//   previously-read morning still opens on a flaky connection.
-const CACHE = "newsdigest-v1";
-const APP_SHELL = ["/"];
+//   previously-read list still opens on a flaky connection.
+const CACHE = "newsdigest-v2";
+const APP_SHELL = ["/", "/today"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -41,7 +41,10 @@ self.addEventListener("fetch", (event) => {
           caches.open(CACHE).then((c) => c.put(req, copy));
           return res;
         })
-        .catch(() => caches.match(req).then((r) => r || caches.match("/"))),
+        .catch(() => caches
+            .match(req)
+            .then((r) => r || caches.match(url.pathname.startsWith("/today") ? "/today" : "/")),
+        ),
     );
     return;
   }
