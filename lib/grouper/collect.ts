@@ -1,5 +1,5 @@
 import Parser from "rss-parser";
-import type { Article } from "./types";
+import type { Article, Kind, Paper } from "./types";
 import { classify, FEEDS, isJunk, type Feed } from "./sources";
 
 export const KEEP_HOURS = 96;
@@ -30,25 +30,50 @@ export function canonicalUrl(raw: string): string {
   return u.origin + u.pathname;
 }
 
-export async function parseFeed(xml: string, feed: Feed): Promise<Article[]> {
-  const { items } = await new Parser().parseString(xml);
+type RawItem = { title: string; url: string; publishedAt: string; blurb: string; source: string };
+
+/** The usable items of any RSS feed: a headline, a link and a date. */
+async function readItems(xml: string): Promise<RawItem[]> {
+  const parser = new Parser<object, { source?: string | { _?: string } }>({ customFields: { item: ["source"] } });
+  const { items } = await parser.parseString(xml);
   return items.flatMap((it) => {
     const title = cleanText(it.title ?? "");
     const published = new Date(it.isoDate ?? it.pubDate ?? "");
-    if (!title || !it.link || isNaN(published.getTime()) || isJunk(title)) return [];
+    if (!title || !it.link || isNaN(published.getTime())) return [];
     let url: string;
     try {
       url = canonicalUrl(it.link.trim());
     } catch {
       return [];
     }
+    const blurb = cleanText(it.contentSnippet ?? it.content ?? "").slice(0, BLURB_CHARS);
+    const source = typeof it.source === "string" ? it.source : (it.source?._ ?? "");
+    return [{ url, title, blurb, source, publishedAt: published.toISOString() }];
+  });
+}
+
+export async function parseFeed(xml: string, feed: Feed): Promise<Article[]> {
+  return (await readItems(xml)).flatMap(({ url, title, blurb, publishedAt }) => {
+    if (isJunk(title)) return [];
     const byUrl = classify(url);
     const labelled = byUrl === "news" && /\|\s*explained$/i.test(title) ? "explained" : byUrl;
     const kind = feed.kind ?? labelled;
-    if (!kind) return [];
-    const blurb = cleanText(it.contentSnippet ?? it.content ?? "").slice(0, BLURB_CHARS);
-    return [{ url, title, blurb, paper: feed.paper, kind, publishedAt: published.toISOString() }];
+    return kind ? [{ url, title, blurb, paper: feed.paper, kind, publishedAt }] : [];
   });
+}
+
+/** Google News adds " - Publisher" to headlines, and its blurbs only repeat them. */
+async function parseBackup(xml: string, paper: Paper, kind: Kind): Promise<Article[]> {
+  const suffix = ` - ${paper}`;
+  return (await readItems(xml)).flatMap(({ url, title: raw, source, publishedAt }) => {
+    if (source !== paper || !raw.endsWith(suffix)) return [];
+    const title = raw.slice(0, -suffix.length).trim();
+    return title && !isJunk(title) ? [{ url, title, blurb: "", paper, kind, publishedAt }] : [];
+  });
+}
+
+function googleNewsUrl(query: string): string {
+  return `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=en-IN&gl=IN&ceid=IN:en`;
 }
 
 /** Newer copy wins, one per link, dropping anything past the keep window. */
@@ -65,6 +90,9 @@ export function mergeArticles(old: Article[], fresh: Article[], now: Date): Arti
 
 export type Collected = {
   articles: Article[];
+  /** Read through Google News because the paper refused. */
+  viaBackup: string[];
+  /** Nothing worked. */
   failedFeeds: string[];
 };
 
@@ -74,19 +102,28 @@ export async function collect(
   feeds: Feed[] = FEEDS,
   now: Date = new Date(),
 ): Promise<Collected> {
+  const attempt = async (id: string, read: () => Promise<Article[]>) => {
+    try {
+      return await read();
+    } catch (err) {
+      console.warn(`[grouper] ${id} failed: ${err instanceof Error ? err.message : err}`);
+      return null;
+    }
+  };
   const results = await Promise.all(
-    feeds.map(async (feed) => {
-      try {
-        return { feed, articles: await parseFeed(await fetchText(feed.url), feed) };
-      } catch (err) {
-        console.warn(`[grouper] ${feed.id} failed: ${err instanceof Error ? err.message : err}`);
-        return { feed, articles: null };
-      }
+    feeds.map(async ({ backup, ...feed }) => {
+      const own = await attempt(feed.id, async () => parseFeed(await fetchText(feed.url), feed));
+      if (own || !backup) return { id: feed.id, articles: own, viaBackup: false };
+      const articles = await attempt(`${feed.id} backup`, async () =>
+        parseBackup(await fetchText(googleNewsUrl(backup.query)), feed.paper, backup.kind),
+      );
+      return { id: feed.id, articles, viaBackup: articles !== null };
     }),
   );
   return {
     articles: mergeArticles([], results.flatMap((r) => r.articles ?? []), now),
-    failedFeeds: results.filter((r) => !r.articles).map((r) => r.feed.id),
+    viaBackup: results.filter((r) => r.viaBackup).map((r) => r.id),
+    failedFeeds: results.filter((r) => !r.articles).map((r) => r.id),
   };
 }
 

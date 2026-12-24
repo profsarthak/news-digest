@@ -24,12 +24,14 @@ async function main() {
   if (isNaN(now.getTime())) throw new Error(`--at is not a date: ${values.at}`);
 
   const store = defaultStore();
-  const { articles, failedFeeds } = await collect(fetchFeedText);
+  const { articles, viaBackup, failedFeeds } = await collect(fetchFeedText);
   if (articles.length === 0) throw new Error("Every feed failed; nothing was changed");
   await store.addArticles(articles, new Date());
   console.log(
     `Collected ${articles.length} articles from ${FEEDS.length - failedFeeds.length} of ${FEEDS.length} feeds.`,
   );
+  if (viaBackup.length) console.log(`Through Google News: ${viaBackup.join(", ")}.`);
+  if (failedFeeds.length) console.log(`Not read at all: ${failedFeeds.join(", ")}.`);
   if (values["collect-only"]) return;
 
   const list = await buildDueList(store, embed, now, { force: values.force });

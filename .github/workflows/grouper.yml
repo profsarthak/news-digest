@@ -12,7 +12,12 @@ name: News grouper
 on:
   schedule:
     - cron: "17 * * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      rebuild:
+        description: Rebuild the current list even if it already exists
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -43,4 +48,4 @@ jobs:
           path: .data/models
           key: minilm-l6-v2-q8
       - name: Collect, and build a list if one is due
-        run: npm run grouper
+        run: npm run grouper -- ${{ inputs.rebuild && '--force' || '' }}

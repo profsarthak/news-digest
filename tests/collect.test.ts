@@ -95,6 +95,53 @@ test("broken feeds are named and do not stop the others", async () => {
   assert.deepEqual(got.failedFeeds, ["th-text-context", "mint-news"]);
 });
 
+const googleItem = (title: string, source = "The Indian Express") =>
+  item(`${title} - ${source}`, `https://news.google.com/rss/articles/${encodeURIComponent(title)}?oc=5`,
+    `<source url="https://x">${source}</source><description>&lt;a href="x"&gt;${title}&lt;/a&gt;</description>`);
+const express: Feed = {
+  id: "ie-explained", paper: "The Indian Express", url: "https://ie/explained",
+  backup: { query: "site:indianexpress.com/article/explained when:2d", kind: "explained" },
+};
+const refused = (backupXml: string) => async (url: string) => {
+  if (url === express.url) throw new Error("HTTP 403");
+  assert.match(url, /^https:\/\/news\.google\.com\/rss\/search\?q=site%3Aindianexpress\.com/);
+  return backupXml;
+};
+const NOON = new Date("2026-12-24T12:00:00Z");
+
+test("a refused feed falls back to Google News, with a clean headline and kind", async () => {
+  const got = await collect(refused(rss(googleItem("Why Nagaland wants a register"))), [express], NOON);
+  assert.deepEqual(got.articles, [{
+    url: "https://news.google.com/rss/articles/Why%20Nagaland%20wants%20a%20register",
+    title: "Why Nagaland wants a register", blurb: "", paper: "The Indian Express", kind: "explained",
+    publishedAt: "2026-12-24T10:00:00.000Z",
+  }]);
+  assert.deepEqual([got.viaBackup, got.failedFeeds], [["ie-explained"], []]);
+});
+
+test("the backup drops blank headlines, junk and other publishers", async () => {
+  const xml = rss(googleItem("") + googleItem("Budget Live Updates") + googleItem("Copied story", "Some Other Site"));
+  assert.deepEqual((await collect(refused(xml), [express], NOON)).articles, []);
+});
+
+test("the backup is not used while the paper's own feed works", async () => {
+  const seen: string[] = [];
+  const got = await collect(async (url) => {
+    seen.push(url);
+    return rss(item("Why X", "https://indianexpress.com/article/explained/explained-law/why-x-1/"));
+  }, [express], NOON);
+  assert.deepEqual([seen, got.viaBackup], [[express.url], []]);
+});
+
+test("a feed is only reported as failed when its backup fails too", async () => {
+  const got = await collect(async () => { throw new Error("HTTP 403"); }, [express], NOON);
+  assert.deepEqual([got.failedFeeds, got.viaBackup], [["ie-explained"], []]);
+});
+
+test("every Indian Express feed has a backup", () => {
+  assert.ok(FEEDS.filter((f) => f.paper === "The Indian Express").every((f) => f.backup));
+});
+
 test("only reads the three papers' own public feeds", () => {
   const hosts = new Set(FEEDS.map((f) => new URL(f.url).hostname));
   assert.deepEqual([...hosts].sort(), ["indianexpress.com", "www.livemint.com", "www.thehindu.com"]);

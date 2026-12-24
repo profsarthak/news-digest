@@ -6,6 +6,11 @@ export type Feed = {
   url: string;
   /** Set when the whole feed is one kind, whatever its article URLs say. */
   kind?: Kind;
+  /**
+   * A Google News search to use when the paper refuses this feed. Its links
+   * hide the article's address, so the kind has to be given.
+   */
+  backup?: { query: string; kind: Kind };
 };
 
 const IE = "https://indianexpress.com";
@@ -15,13 +20,22 @@ const MINT = "https://www.livemint.com/rss";
 // Public RSS feeds only: headline, blurb and link. Checked on 24 Dec 2026.
 // The Hindu's national feed holds only ~2.5 hours of stories, which is why the
 // job collects every hour.
+//
+// The Indian Express answers 403 to GitHub's servers, so its feeds carry a
+// Google News backup: a public feed too, with headlines and links only.
 export const FEEDS: Feed[] = [
-  { id: "ie-all", paper: "The Indian Express", url: `${IE}/feed/` },
-  { id: "ie-india", paper: "The Indian Express", url: `${IE}/section/india/feed/` },
-  { id: "ie-world", paper: "The Indian Express", url: `${IE}/section/world/feed/` },
-  { id: "ie-business", paper: "The Indian Express", url: `${IE}/section/business/feed/` },
-  { id: "ie-explained", paper: "The Indian Express", url: `${IE}/section/explained/feed/` },
-  { id: "ie-opinion", paper: "The Indian Express", url: `${IE}/section/opinion/feed/` },
+  { id: "ie-all", paper: "The Indian Express", url: `${IE}/feed/`,
+    backup: { query: "site:indianexpress.com/article/political-pulse when:1d", kind: "news" } },
+  { id: "ie-india", paper: "The Indian Express", url: `${IE}/section/india/feed/`,
+    backup: { query: "site:indianexpress.com/article/india when:1d", kind: "news" } },
+  { id: "ie-world", paper: "The Indian Express", url: `${IE}/section/world/feed/`,
+    backup: { query: "site:indianexpress.com/article/world when:1d", kind: "news" } },
+  { id: "ie-business", paper: "The Indian Express", url: `${IE}/section/business/feed/`,
+    backup: { query: "(site:indianexpress.com/article/business OR site:indianexpress.com/article/technology) when:1d", kind: "money" } },
+  { id: "ie-explained", paper: "The Indian Express", url: `${IE}/section/explained/feed/`,
+    backup: { query: "site:indianexpress.com/article/explained when:2d -inurl:explained-culture -inurl:explained-sports", kind: "explained" } },
+  { id: "ie-opinion", paper: "The Indian Express", url: `${IE}/section/opinion/feed/`,
+    backup: { query: "site:indianexpress.com/article/opinion when:2d", kind: "opinion" } },
   { id: "th-national", paper: "The Hindu", url: `${TH}/news/national/feeder/default.rss` },
   { id: "th-international", paper: "The Hindu", url: `${TH}/news/international/feeder/default.rss` },
   { id: "th-business", paper: "The Hindu", url: `${TH}/business/feeder/default.rss` },

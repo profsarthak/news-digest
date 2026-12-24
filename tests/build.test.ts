@@ -39,6 +39,27 @@ test("groups the same story across papers and saves the list", () =>
     assert.deepEqual((await store.latestLists(1))[0], list);
   }));
 
+test("the same article by two routes counts once, and keeps the paper's own link", () =>
+  withStore(async (store) => {
+    const direct = story("Rafale line for Hyderabad", "indianexpress.com/article/india", "2026-12-24T08:00:00.000Z");
+    const viaGoogle = { ...direct, url: "https://news.google.com/rss/articles/abc", title: "Rafale line for Hyderabad " };
+    await store.addArticles([viaGoogle, direct], evening);
+    const list = await buildDueList(store, embed, evening);
+    assert.deepEqual(list!.sections[0].stories, [{ lead: direct, also: [] }]);
+  }));
+
+test("a story read through Google News is not given again when the paper's own link appears", () =>
+  withStore(async (store) => {
+    const direct = story("Rafale line for Hyderabad", "indianexpress.com/article/india", "2026-12-23T22:00:00.000Z");
+    const morning = new Date("2026-12-24T06:00:00+05:30");
+    await store.addArticles([{ ...direct, url: "https://news.google.com/rss/articles/abc" }], morning);
+    await buildDueList(store, embed, morning);
+    await store.addArticles([direct, story("Ebola ends in Kenya", "indianexpress.com/article/world", "2026-12-24T09:00:00.000Z")], evening);
+    const list = await buildDueList(store, embed, evening);
+    const all = [...list!.sections, ...list!.rest].flatMap((s) => s.stories.map((x) => x.lead.title));
+    assert.deepEqual(all, ["Ebola ends in Kenya"]);
+  }));
+
 test("a list is fixed once made, unless forced", () =>
   withStore(async (store) => {
     await store.addArticles([story("One", "indianexpress.com/article/india", "2026-12-24T08:00:00.000Z")], evening);

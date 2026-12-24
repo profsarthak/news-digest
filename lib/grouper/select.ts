@@ -1,3 +1,4 @@
+import { articleKey } from "./identity";
 import { isRegional } from "./sources";
 import {
   PAPERS,
@@ -148,17 +149,19 @@ export function buildList({ groups, opinion, previous, date, slot, now }: BuildI
   const t = now.getTime();
   const within = (a: Article, hours: number) => t - time(a) <= hours * HOUR;
   const isFresh = (a: Article) => within(a, a.kind === "explained" ? EXPLAINED_HOURS : NEWS_HOURS);
-  const given = new Set(
-    previous.flatMap((l) => l.sections.flatMap((s) => s.stories.flatMap((x) => [x.lead, ...x.also].map((a) => a.url)))),
+  const givenBefore = previous.flatMap((l) =>
+    l.sections.flatMap((s) => s.stories.flatMap((x) => [x.lead, ...x.also])),
   );
+  const givenIds = new Set(givenBefore.flatMap((a) => [a.url, articleKey(a)]));
+  const wasGiven = (a: Article) => givenIds.has(a.url) || givenIds.has(articleKey(a));
 
   const fresh: Group[] = [];
   const updates: Story[] = [];
   for (const group of groups) {
     const articles = group.filter(isFresh);
     if (articles.length === 0) continue;
-    if (group.some((a) => given.has(a.url))) {
-      const unseen = articles.filter((a) => !given.has(a.url));
+    if (group.some(wasGiven)) {
+      const unseen = articles.filter((a) => !wasGiven(a));
       if (unseen.length) updates.push({ ...toStory(unseen, topicOf(unseen)), update: true });
       continue;
     }
@@ -168,7 +171,7 @@ export function buildList({ groups, opinion, previous, date, slot, now }: BuildI
   fresh.sort((a, b) => b.score - a.score || newestFirst(a.story.lead, b.story.lead));
 
   const pieces = opinion
-    .filter((a) => !given.has(a.url) && within(a, a.kind === "textcontext" ? TEXT_CONTEXT_HOURS : OPINION_HOURS))
+    .filter((a) => !wasGiven(a) && within(a, a.kind === "textcontext" ? TEXT_CONTEXT_HOURS : OPINION_HOURS))
     .sort(newestFirst);
 
   const ofTopic = (topic: Group["topic"]) => fresh.filter((g) => g.topic === topic);

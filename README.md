@@ -122,7 +122,8 @@ components/brand/     personal-brand building blocks
 components/grouper/   story rows, ticks, slot switch, finish line
 lib/grouper/
   sources.ts          feeds, sections and junk rules
-  collect.ts          read, clean and merge feeds
+  collect.ts          read, clean and merge feeds, with the Google News backup
+  identity.ts         spots one article arriving by two routes
   embed.ts            the local model (used only by the job)
   similarity.ts       how alike two articles are
   group.ts            joins matching stories
@@ -144,6 +145,9 @@ them. The paid pipeline was removed; the last version with it is the git tag `pa
 
 - **The papers' apps.** On Android, a link opens in a paper's app if it is installed and set to open its
   own links (App info > Open by default). Otherwise it opens in the browser.
+- **The Indian Express through Google.** That paper refuses its feeds to GitHub's servers. When it does, the
+  job reads the same headlines from Google News' public feed. Those links pass through Google before they
+  open the article, so they may open in the browser rather than the Express app.
 - **The timer can stop.** GitHub switches off timers in public repositories after 60 days without a
   commit. Turn it back on under Actions > News grouper.
 - **Timers run late.** Lists can be built from 4:30 am and 4:30 pm so that a late run still lands by 6:30.
@@ -151,6 +155,6 @@ them. The paid pipeline was removed; the last version with it is the git tag `pa
 
 ## Disclaimer
 
-Personal project. It reads headlines, blurbs and links from public RSS feeds and links back to each
-paper. It never fetches article pages, stores newspaper logins or republishes paywalled text. Respect
+Personal project. It reads headlines, blurbs and links from public RSS feeds (the papers' own, or Google
+News) and links back to each paper. It never fetches article pages, stores newspaper logins or republishes paywalled text. Respect
 each paper's terms.

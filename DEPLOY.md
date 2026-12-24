@@ -63,6 +63,9 @@ It asks for the new `DATABASE_URL` and updates GitHub, Vercel and `.env.local` t
 | `/today` says "No list yet" | The job has not finished a run. Check the Actions tab |
 | The list is a day old | GitHub switched the timer off after 60 quiet days, or the job is failing. Check the Actions tab |
 | "Nothing new from Mint" | That paper's feeds changed or are down. The run log names the failing feeds |
+| The log says "Through Google News" | Normal: The Indian Express refuses GitHub's servers, so the backup is in use |
 | Job fails on "Check the database" | The `DATABASE_URL` secret is missing |
+
+To rebuild the current list by hand: `gh workflow run "News grouper" -f rebuild=true`.
 
 To stop everything: Actions > News grouper > ⋯ > **Disable workflow**. The pages keep the last lists.

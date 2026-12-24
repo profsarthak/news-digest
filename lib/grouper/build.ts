@@ -1,4 +1,5 @@
 import { groupArticles, type Embed } from "./group";
+import { dropDoubles } from "./identity";
 import { buildList } from "./select";
 import { dueSlot } from "./slots";
 import type { Store } from "./storage";
@@ -23,7 +24,9 @@ export async function buildDueList(
   const lists = await store.latestLists(REMEMBER_LISTS);
   if (!force && lists.some(isThis)) return null;
 
-  const known = (await store.readArticles()).filter((a) => Date.parse(a.publishedAt) <= now.getTime());
+  const known = dropDoubles(
+    (await store.readArticles()).filter((a) => Date.parse(a.publishedAt) <= now.getTime()),
+  );
   const cutoff = now.getTime() - GROUP_HOURS * 3_600_000;
   const groups = await groupArticles(
     known.filter((a) => isGrouped(a) && Date.parse(a.publishedAt) >= cutoff),
