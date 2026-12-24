@@ -146,3 +146,9 @@ test("only reads the three papers' own public feeds", () => {
   const hosts = new Set(FEEDS.map((f) => new URL(f.url).hostname));
   assert.deepEqual([...hosts].sort(), ["indianexpress.com", "www.livemint.com", "www.thehindu.com"]);
 });
+
+test("backup searches avoid the forms Google News silently ignores", () => {
+  // Checked by hand on 25 Dec 2026: brackets dropped half of an OR search, and
+  // -inurl: excluded nothing. Plain OR and -site: do work.
+  for (const f of FEEDS) assert.doesNotMatch(f.backup?.query ?? "", /[()]|inurl:/, f.id);
+});
