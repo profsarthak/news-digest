@@ -7,6 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "node --import tsx --test \"tests/*.test.ts\"",
+    "test:quality": "node --import tsx --test \"tests/quality/*.test.ts\"",
+    "grouper": "node --import tsx scripts/grouper.ts",
     "rotate-secrets": "node scripts/rotate-secrets.mjs"
   },
   "dependencies": {
