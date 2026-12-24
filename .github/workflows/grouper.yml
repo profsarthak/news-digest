@@ -1,0 +1,46 @@
+name: News grouper
+
+# Collects public headlines every hour and builds the morning and evening list
+# when one is due. Free: no paid service is called, and GitHub Actions costs
+# nothing for public repositories.
+#
+# Hourly, because The Hindu's national feed only holds ~2.5 hours of stories.
+# GitHub's timer often runs late, so lists may be built from 4:30 am / 4:30 pm
+# IST to be ready by about 6:30. GitHub also switches timers off after 60 days
+# without a commit: re-enable it under Actions > News grouper.
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: grouper
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      ONNXRUNTIME_NODE_INSTALL: skip
+    steps:
+      - name: Check the database is configured
+        run: test -n "$DATABASE_URL" || { echo "::error::DATABASE_URL secret is missing"; exit 1; }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Keep the 23 MB grouping model between runs
+        uses: actions/cache@v4
+        with:
+          path: .data/models
+          key: minilm-l6-v2-q8
+      - name: Collect, and build a list if one is due
+        run: npm run grouper

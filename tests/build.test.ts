@@ -1,0 +1,54 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { buildDueList } from "../lib/grouper/build";
+import { fileStore, type Store } from "../lib/grouper/storage";
+import type { Article } from "../lib/grouper/types";
+
+const embed = async (texts: string[]) => texts.map((t) => (t.includes("Rafale") ? [1, 0] : [0, 1]));
+const story = (title: string, host: string, publishedAt: string): Article => ({
+  url: `https://${host}/${encodeURIComponent(title)}/`,
+  title, blurb: "", kind: "news", publishedAt,
+  paper: host.includes("hindu") ? "The Hindu" : "The Indian Express",
+});
+
+async function withStore(run: (s: Store) => Promise<void>) {
+  const dir = await mkdtemp(path.join(tmpdir(), "grouper-"));
+  try {
+    await run(fileStore(dir));
+  } finally {
+    await rm(dir, { recursive: true });
+  }
+}
+const evening = new Date("2026-12-24T17:30:00+05:30");
+
+test("groups the same story across papers and saves the list", () =>
+  withStore(async (store) => {
+    await store.addArticles(
+      [
+        story("Rafale line for Hyderabad", "indianexpress.com/article/india", "2026-12-24T08:00:00.000Z"),
+        story("Hyderabad to get Rafale line", "www.thehindu.com/news/national", "2026-12-24T09:00:00.000Z"),
+      ],
+      evening,
+    );
+    const list = await buildDueList(store, embed, evening);
+    assert.deepEqual([list!.date, list!.slot, list!.sections[0].stories.length], ["2026-12-24", "evening", 1]);
+    assert.equal(list!.sections[0].stories[0].also[0].paper, "The Hindu");
+    assert.deepEqual((await store.latestLists(1))[0], list);
+  }));
+
+test("a list is fixed once made, unless forced", () =>
+  withStore(async (store) => {
+    await store.addArticles([story("One", "indianexpress.com/article/india", "2026-12-24T08:00:00.000Z")], evening);
+    assert.ok(await buildDueList(store, embed, evening));
+    assert.equal(await buildDueList(store, embed, new Date("2026-12-24T20:00:00+05:30")), null);
+    assert.ok(await buildDueList(store, embed, evening, { force: true }));
+  }));
+
+test("never saves an empty list, so the last good one stays up", () =>
+  withStore(async (store) => {
+    await assert.rejects(buildDueList(store, embed, evening), /nothing to list/i);
+    assert.deepEqual(await store.latestLists(1), []);
+  }));
