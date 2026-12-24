@@ -1,7 +1,8 @@
 import { neon } from "@neondatabase/serverless";
 import type { Digest } from "./types";
 
-// Neon Postgres backend (used in production when DATABASE_URL is set).
+// The archive in Neon Postgres (used when DATABASE_URL is set). Read-only: the
+// job that wrote these digests has been removed.
 // One row per day: digests(date PK, payload JSONB, created_at).
 // Lazily initialized so importing this module doesn't require DATABASE_URL
 // (local dev uses the JSON backend and never calls these functions).
@@ -29,15 +30,6 @@ function ensureSchema(): Promise<void> {
     })();
   }
   return schemaReady;
-}
-
-export async function writeDigest(digest: Digest): Promise<void> {
-  await ensureSchema();
-  await sql()`
-    INSERT INTO digests (date, payload)
-    VALUES (${digest.date}, ${JSON.stringify(digest)}::jsonb)
-    ON CONFLICT (date) DO UPDATE
-      SET payload = EXCLUDED.payload, created_at = now()`;
 }
 
 export async function readDigest(date: string): Promise<Digest | null> {

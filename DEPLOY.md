@@ -1,124 +1,68 @@
-# Deploying NewsDigest
+# Putting the grouper online
 
-Architecture: a nightly **GitHub Actions** job compiles the digest and writes it to
-**Neon Postgres**; a **Vercel** (free Hobby) app serves the reader PWA, reading from Neon.
-The compile runs in Actions (not Vercel) because it takes ~2 min — longer than serverless
-function limits.
+Not needed on a PC: see [Run it on your PC](./README.md#run-it-on-your-pc). Online, an hourly **GitHub
+Actions** job writes to **Neon Postgres**, and **Vercel** serves the pages. All three are free at this size.
 
-Run the steps in order. Commands work from the project root in your terminal.
+## If the site is already live
 
----
+The archive's site and database can stay as they are.
 
-## 1. Rotate the Anthropic API key (do this first)
+1. Check that the repository has a `DATABASE_URL` secret: `gh secret list`.
+2. Merge this code into the default branch. Vercel redeploys, and the hourly job turns on by itself.
+3. Start the first run by hand rather than waiting:
 
-The previous key was shared in chat. Create a fresh one and discard the old:
+   ```bash
+   gh workflow run "News grouper"
+   ```
 
-- Go to https://console.anthropic.com → **API Keys** → create a new key. Copy it.
-- (Optional) delete/disable the old key.
+   It creates two new tables, `grouper_articles` and `grouper_lists`. The archive's `digests` table is
+   not touched.
+4. Open `/today` on the site.
+5. The old `ANTHROPIC_API_KEY` secret is no longer used. Delete it when you are ready:
 
-## 2. Create a free Neon database
+   ```bash
+   gh secret delete ANTHROPIC_API_KEY
+   ```
 
-- Go to https://neon.tech → sign in → **New Project** (any region; pick one near you).
-- Open the project → **Connection string** → copy the **pooled** `postgresql://…` URL.
-  This is your `DATABASE_URL`. (It already includes `?sslmode=require`.)
+   Also revoke the key itself in the Anthropic console.
 
-No need to create tables — the app runs `CREATE TABLE IF NOT EXISTS` on first write.
+The Hindu's news fills in over the first day, as the hourly job builds up headlines.
 
-## 3. Set the GitHub Actions secrets
+## Starting from nothing
 
-These let the nightly job call Claude and write to Neon. Run each, then paste the value
-at the prompt (avoids putting secrets in shell history):
+1. **Neon:** create a free project at https://neon.tech and copy the pooled `postgresql://` address.
+   Tables are created on first use.
+2. **GitHub:** save it as a secret. Paste the value when asked, so it stays out of your shell history.
 
-```bash
-gh secret set ANTHROPIC_API_KEY --repo profsarthak/news-digest
-gh secret set DATABASE_URL      --repo profsarthak/news-digest
-```
+   ```bash
+   gh secret set DATABASE_URL
+   ```
 
-Verify:
+3. **Vercel:** create a project from the repository (framework preset: Next.js) and add the same
+   `DATABASE_URL` to its production environment.
+4. Run the job once: `gh workflow run "News grouper"`.
 
-```bash
-gh secret list --repo profsarthak/news-digest
-```
+## Install on an Android phone
 
-## 4. Run the first compile
+Open `/today` in Chrome, then menu (⋮) > **Add to Home screen**. If NewsDigest was installed before,
+remove the old icon and add it again so that it opens on `/today`.
 
-Trigger the workflow manually (it's also scheduled daily at 05:00 IST):
-
-```bash
-gh workflow run "Daily Digest" --repo profsarthak/news-digest
-gh run watch --repo profsarthak/news-digest      # follow until it finishes
-```
-
-When it succeeds, today's digest is in Neon. The run log prints the cost breakdown.
-
-## 5. Deploy the reader to Vercel
-
-```bash
-npm i -g vercel
-vercel login                      # opens browser
-vercel link                       # from project root; create a new project "news-digest"
-vercel env add DATABASE_URL production   # paste the same Neon URL
-vercel --prod                     # build + deploy
-```
-
-Vercel prints your live URL (e.g. `https://news-digest-xxxx.vercel.app`).
-
-> The reader only needs `DATABASE_URL`. It does **not** need the Anthropic key
-> (no compiling happens on Vercel). The unused `/api/cron/compile` route and
-> `vercel.json` cron are harmless — we compile via GitHub Actions instead.
-
-## 6. Install on your Android phone
-
-- Open the Vercel URL in **Chrome** on Android.
-- Menu (⋮) → **Add to Home screen** → it installs as a standalone app (NewsDigest icon).
-
----
-
-## Tuning later (optional)
-
-Set these as GitHub Actions **repository variables** (Settings → Secrets and variables →
-Actions → Variables) to override the defaults — no code change needed:
-
-| Variable | Default | Effect |
-|----------|---------|--------|
-| `TOP_RESEARCHED` | `4` | How many top topics get the paid web-search context/implications (~$9/mo at 4). |
-| `DIGEST_MODEL` | `claude-sonnet-4-6` | Model for clustering + explainers. |
-| `RESEARCH_MODEL` | `claude-haiku-4-5` | Model for the web-search research step. |
-
-## Rotating credentials (one command)
-
-Each secret lives in up to three places (GitHub Actions secret, Vercel production env,
-local `.env.local`). To rotate without doing it three times by hand:
+## Changing the database password
 
 ```bash
 npm run rotate-secrets
 ```
 
-- Prompts for each secret (hidden input). **Leave blank to skip** one you're not changing.
-- Propagates each to all the places it belongs (`ANTHROPIC_API_KEY` → GitHub + local;
-  `DATABASE_URL` → GitHub + Vercel + local).
-- Offers to run `vercel --prod` afterward (required for Vercel env changes to take effect).
+It asks for the new `DATABASE_URL` and updates GitHub, Vercel and `.env.local` together.
+`DRY_RUN=1 npm run rotate-secrets` shows what it would do.
 
-Preview without changing anything:
+## If something is wrong
 
-```bash
-DRY_RUN=1 npm run rotate-secrets
-```
+| What you see | Likely cause |
+|--------------|--------------|
+| `/today` says "No list yet" | The job has not finished a run. Check the Actions tab |
+| The list is a day old | GitHub switched the timer off after 60 quiet days, or the job is failing. Check the Actions tab |
+| "Nothing new from Mint" | That paper's feeds changed or are down. The run log names the failing feeds |
+| Job fails on "Check the database" | The `DATABASE_URL` secret is missing |
 
-Non-interactive (e.g. piping from a password manager):
-
-```bash
-NEW_ANTHROPIC_API_KEY=sk-... NEW_DATABASE_URL=postgresql://... npm run rotate-secrets
-```
-
-Destinations per secret are defined in `scripts/rotate-secrets.mjs` (edit the `SECRETS` map
-to add more, e.g. `CRON_SECRET`).
-
-## Notes
-
-- **Cost:** ~$0.31/run (~$9/month) at the current settings — see the Actions run log for the
-  exact per-run breakdown.
-- **Auth:** the reader is currently public (obscure URL). A simple password gate via
-  `middleware.ts` + `BASIC_AUTH_PASSWORD` can be added if you want it — not yet implemented.
-- **Schedule:** edit the `cron` in `.github/workflows/daily-digest.yml` to change run time
-  (it's in UTC; `30 23 * * *` = 05:00 IST).
+To stop everything: Actions > News grouper > ⋯ > **Disable workflow**. The pages keep the last lists.

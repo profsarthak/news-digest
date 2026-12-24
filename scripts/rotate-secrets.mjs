@@ -1,5 +1,5 @@
 // One-shot credential rotation. Updates each secret in every place it lives:
-//   - GitHub Actions secret (used by the nightly compile)
+//   - GitHub Actions secret (used by the grouper job)
 //   - Vercel production env (used by the reader)
 //   - local .env.local (used by local runs)
 //
@@ -20,9 +20,7 @@ const ENV_FILE = ".env.local";
 
 // Where each secret needs to be propagated.
 const SECRETS = {
-  ANTHROPIC_API_KEY: { github: true, vercel: false, local: true },
   DATABASE_URL: { github: true, vercel: true, local: true },
-  CRON_SECRET: { github: false, vercel: false, local: true },
 };
 
 function run(cmd, args, input) {

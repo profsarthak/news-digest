@@ -32,7 +32,7 @@ The old digest paid Claude about $0.33 a day to write explainers. Its daily job 
 - About 23 minutes in the morning and 34 in the evening, 57 in total. This is a fixed guess per type of piece, because the feeds don't give article lengths. The screen will say "about".
 - Each story shows one main link, plus "also in The Hindu, Mint" links. A story used in one section never appears again in another.
 - You can tick stories off. Ticks are saved on your phone only.
-- The list ends with "You're done for today", then a link to `/today/all` with every other group, by section, which also has an end.
+- The list ends with a finish line, then a link to `/today/all` with every other group, by section, which also has an end.
 - The list is fixed once made. It doesn't change while you read. Until the next build, `/today` keeps showing the last list, clearly dated.
 - If a paper's feed fails, the page says which one is missing.
 
@@ -65,13 +65,13 @@ The old digest paid Claude about $0.33 a day to write explainers. Its daily job 
 | └                                  ┘ |
 |                                      |
 | :::::::::: halftone orange ::::::::: |  your DitherBlock, once,
-| :::  YOU'RE DONE FOR TODAY.     :::: |  as the finish line
+| :::  THAT'S YOUR EVENING.       :::: |  as the finish line
 | [ SEE EVERYTHING ELSE → ]            |  your Button
 +--------------------------------------+
 ```
 
 - **Orange stays rare.** It marks the full stop, the active tab, the read links and the finish line. The big halftone block appears only at the end, so finishing is the most striking moment on the page.
-- **Surfaces:** paper for news and Mint, sage for The Hindu's opinion section (your "human voice" surface), ink for the status bar.
+- **Surfaces:** paper for news and Mint, sage for The Hindu's opinion section (your "human voice" surface), ink for the finish line. The status bar is translucent bone, as on the personal site.
 - **Type:** section titles in tight capitals. Story headlines stay in normal case, as in your FindingCard, because long headlines in capitals are hard to read. Labels in Space Mono.
 - **Motion:** cards shift into their shadow in 170 ms and settle flat when pressed. No bounces, and motion switches off if your phone asks for reduced motion.
 - **Rules kept:** square corners, no gradients, no stock photos, no invented logo. The newspapers appear by name only, never with their logos or colours.
