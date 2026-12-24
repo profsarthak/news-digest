@@ -18,8 +18,8 @@ model that runs on your own machine or inside the free job.
 - Ticks are saved in your browser only.
 - Reading times are rough guesses per type of piece. The feeds do not say how long an article is.
 
-The site also holds a **finished archive** of an earlier version, 9 June to 30 July 2026, at `/`. See
-[The archive](#the-archive).
+🔗 **Live site: [news-digest-theta.vercel.app](https://news-digest-theta.vercel.app/)**. Its home page is a
+**finished archive** of an earlier version, 9 June to 30 July 2026. See [The archive](#the-archive).
 
 ---
 
@@ -106,6 +106,8 @@ nudges for national news, freshness and variety. It cannot judge importance the 
 | When lists are due | [`lib/grouper/slots.ts`](./lib/grouper/slots.ts) |
 | How cautious grouping is | `JOIN_AT` in [`lib/grouper/group.ts`](./lib/grouper/group.ts), then run `npm run test:quality` |
 | Colours, fonts, shadows | the tokens at the top of [`app/globals.css`](./app/globals.css) |
+| Link-preview card | [`app/opengraph-image.png`](./app/opengraph-image.png) (1200×630) and its alt text file |
+| App name and icons | [`app/manifest.ts`](./app/manifest.ts), then `node --import tsx scripts/make-icons.ts` |
 
 The look is my personal brand system: square corners, 1.5px ink borders, hard offset shadows, bone paper
 and one orange accent. Its building blocks (folder tabs, crop marks, stat strip, dither block) are in

@@ -12,7 +12,10 @@ import { StoryRow } from "@/components/grouper/StoryRow";
 import { SECTION_TITLE, shortDate } from "@/lib/grouper/view";
 import { loadLists, type SlotParam } from "./load";
 
-export const metadata: Metadata = { title: "Today’s list" };
+export const metadata: Metadata = {
+  title: "Today’s list",
+  description: "One finite news list each morning and evening.",
+};
 export const dynamic = "force-dynamic";
 
 const TAB_LABEL = { news: "News", opinion: "Opinion", explained: "Explained", money: "Money", updates: "Updates" };
