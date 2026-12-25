@@ -63,7 +63,7 @@ To put it online, follow [DEPLOY.md](./DEPLOY.md).
 | Website | $0 | Vercel Hobby plan |
 
 If you make the repository private, GitHub gives a monthly allowance of free minutes instead. Check
-that 22 runs a day fit inside it.
+that 14 runs a day fit inside it.
 
 ### Free limits
 
@@ -71,10 +71,11 @@ Checked in each service's documentation on 25 December 2026.
 
 | Service | Limit | What this uses |
 |---------|-------|----------------|
-| Neon | 100 CU-hours a month | About 15, if all 22 daily runs happen. Every 15 minutes all day would be about 66 |
+| Neon | 100 CU-hours a month | About 10, if all 14 daily runs happen. Every 15 minutes all day would be about 66 |
 | Neon | 5 GB sent out a month | About 0.5 MB a run and 0.3 MB each time the page is opened |
-| GitHub Actions | One timed run every 5 minutes at most | 22 a day, about a minute each |
-| Vercel Hobby | 1,000,000 function calls a month | Only when a page is opened. The job does not use Vercel |
+| GitHub Actions | One timed run every 5 minutes at most, often hours late | 8 backup tries a day, about a minute each |
+| Vercel Hobby | 1,000,000 function calls a month | One each time a page is opened, and 6 a day to start the job |
+| Vercel Schedules (beta) | 5,000 timed runs a month, each at most every 15 minutes and up to 15 minutes late | About 180 a month |
 
 Neon is the one to watch. The database stays awake for 5 minutes after each run, so more runs cost more
 of its hours. The figures assume its smallest size, 0.25 CU, and nothing else in the same project.
@@ -84,7 +85,9 @@ of its hours. The figures assume its smallest size, 0.25 CU, and nothing else in
 ## How it works
 
 ```
-GitHub Actions, up to 22 times a day            Vercel
+Vercel's timer, 6 times a day ──► starts the job on GitHub (GitHub's own timer is the backup)
+
+GitHub Actions                                  Vercel
   1. read 22 public RSS feeds                     /today       the list
   2. drop stock tips, live blogs, sport, ...      /today/all   everything else
   3. keep 4 days of headlines   ──► Neon ──►      /            the archive

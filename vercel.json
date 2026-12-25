@@ -1,0 +1,25 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "app/api/grouper/start/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "lists-first-try": {
+      "schedule": "35 4,16 * * *",
+      "timezone": "Asia/Kolkata",
+      "function": "api/grouper/start"
+    },
+    "lists-second-try": {
+      "schedule": "20 5,17 * * *",
+      "timezone": "Asia/Kolkata",
+      "function": "api/grouper/start"
+    },
+    "daytime-headlines": {
+      "schedule": "0 10,13 * * *",
+      "timezone": "Asia/Kolkata",
+      "function": "api/grouper/start"
+    }
+  }
+}

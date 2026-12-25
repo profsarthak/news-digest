@@ -4,10 +4,10 @@ name: News grouper
 # list when one is due. Free: no paid service is called, and GitHub Actions costs
 # nothing for public repositories.
 #
-# GitHub delays or drops timed runs when it is busy, so most of the 22 tries sit
-# where they matter: 8 between 4:30 and 6:30 am IST, and 8 between 4:30 and
-# 6:30 pm. The rest collect headlines through the day, because on a busy day The
-# Hindu's national feed only holds ~2.5 hours of stories.
+# Vercel's timer starts this job (vercel.json, through app/api/grouper/start),
+# because GitHub's own timer proved hours late: on 25 Dec 2026 none of its 8 evening
+# tries had run by 6:45 pm. The timer below is only the backup, for a day when Vercel's fails
+# or its GitHub token has expired.
 #
 # More tries are not free: each one keeps the Neon database awake for 5 minutes.
 # See "Free limits" in the README before adding any.
@@ -18,9 +18,9 @@ name: News grouper
 on:
   schedule:
     # Times are UTC. India is 5 h 30 min ahead.
-    - cron: "11,26,41,56 23,0 * * *" # 4:41 to 6:26 am IST, every 15 minutes
-    - cron: "11,26,41,56 11,12 * * *" # 4:41 to 6:26 pm IST, every 15 minutes
-    - cron: "26 3,5,7,9,15,17 * * *" # 8:56, 10:56 am, 12:56, 2:56, 8:56, 10:56 pm IST
+    - cron: "41 23,0 * * *" # 5:11 and 6:11 am IST
+    - cron: "41 11,12 * * *" # 5:11 and 6:11 pm IST
+    - cron: "26 3,9,15,17 * * *" # 8:56 am, 2:56, 8:56 and 10:56 pm IST
   workflow_dispatch:
     inputs:
       rebuild:
