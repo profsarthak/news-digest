@@ -9,7 +9,7 @@ import { FinishLine } from "@/components/grouper/FinishLine";
 import { ReadCount } from "@/components/grouper/ReadCount";
 import { SlotSwitch } from "@/components/grouper/SlotSwitch";
 import { StoryRow } from "@/components/grouper/StoryRow";
-import { SECTION_TITLE, shortDate } from "@/lib/grouper/view";
+import { earlierNote, SECTION_TITLE, shortDate } from "@/lib/grouper/view";
 import { loadLists, type SlotParam } from "./load";
 
 export const metadata: Metadata = {
@@ -21,12 +21,13 @@ export const dynamic = "force-dynamic";
 const TAB_LABEL = { news: "News", opinion: "Opinion", explained: "Explained", money: "Money", updates: "Updates" };
 
 export default async function TodayPage(props: SlotParam) {
-  const { lists, list } = await loadLists(props);
-  if (!list) return <NoListYet />;
+  const { lists, list, latest } = await loadLists(props);
+  if (!list || !latest) return <NoListYet />;
 
   const stories = list.sections.flatMap((s) => s.stories);
   const urls = stories.map((s) => s.lead.url);
   const papers = new Set(stories.map((s) => s.lead.paper)).size;
+  const earlier = earlierNote(list, latest);
   const left = list.rest.reduce((n, s) => n + s.stories.length, 0);
 
   return (
@@ -43,6 +44,17 @@ export default async function TodayPage(props: SlotParam) {
           </h1>
           <div className="mt-6 space-y-4">
             <SlotSwitch lists={lists} active={list.slot} />
+            {earlier && (
+              <div className="border-[1.5px] border-ink-900 bg-muted-bg px-3 pt-3 font-body text-sm leading-normal text-ink-700">
+                <p>{earlier}</p>
+                <Link
+                  href={`/today?slot=${latest.slot}`}
+                  className="inline-block py-3 font-mono text-[12px] uppercase leading-none tracking-[0.06em] text-orange-700 underline underline-offset-4"
+                >
+                  &larr; Back to {shortDate(latest.date)}, {latest.slot}
+                </Link>
+              </div>
+            )}
             <StatStrip
               stats={[
                 { value: String(list.minutes), label: "minutes or so", signal: true },

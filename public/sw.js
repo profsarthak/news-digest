@@ -1,8 +1,9 @@
 // Minimal offline-capable service worker for NewsDigest.
-// - App shell + static assets: cache-first.
-// - Navigations & digest data: network-first, falling back to cache so a
-//   previously-read list still opens on a flaky connection.
-const CACHE = "newsdigest-v2";
+// - Build files: cache-first. Their names change whenever their content does.
+// - Everything else: network-first, falling back to cache so a previously-read
+//   list still opens on a flaky connection. That includes the page data Next.js
+//   fetches when a link is tapped: serving it cache-first froze the lists.
+const CACHE = "newsdigest-v3";
 const APP_SHELL = ["/", "/today"];
 
 self.addEventListener("install", (event) => {
@@ -29,36 +30,29 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // don't touch cross-origin
 
-  const isNavigation =
-    req.mode === "navigate" || url.pathname.startsWith("/api/digest");
+  const save = (res) => {
+    const copy = res.clone();
+    caches.open(CACHE).then((c) => c.put(req, copy));
+    return res;
+  };
 
-  if (isNavigation) {
-    // Network-first: fresh when online, cached when not.
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
-          return res;
-        })
-        .catch(() => caches
-            .match(req)
-            .then((r) => r || caches.match(url.pathname.startsWith("/today") ? "/today" : "/")),
-        ),
-    );
+  if (url.pathname.startsWith("/_next/static/")) {
+    event.respondWith(caches.match(req).then((cached) => cached || fetch(req).then(save)));
     return;
   }
 
-  // Static assets: cache-first.
   event.respondWith(
-    caches.match(req).then(
-      (cached) =>
-        cached ||
-        fetch(req).then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
-          return res;
-        }),
-    ),
+    fetch(req)
+      .then(save)
+      .catch(async () => {
+        const cached = await caches.match(req);
+        if (cached) return cached;
+        // Only a full page load may be answered with another page. Anything else
+        // fails, and Next.js then retries it as a full page load.
+        const page =
+          req.mode === "navigate" &&
+          (await caches.match(url.pathname.startsWith("/today") ? "/today" : "/"));
+        return page || Response.error();
+      }),
   );
 });

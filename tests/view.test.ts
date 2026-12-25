@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alsoLinks, listsBySlot, shortDate } from "../lib/grouper/view";
+import { alsoLinks, earlierNote, listsBySlot, shortDate } from "../lib/grouper/view";
 import type { Article, Kind, Paper, ReadingList, Slot } from "../lib/grouper/types";
 
 const art = (paper: Paper, kind: Kind, n: number): Article => ({
@@ -37,4 +37,21 @@ test("finds the newest morning and evening list", () => {
   const lists = [list("2026-12-25", "morning"), list("2026-12-24", "evening"), list("2026-12-24", "morning")];
   assert.deepEqual(listsBySlot(lists), { morning: lists[0], evening: lists[1] });
   assert.deepEqual(listsBySlot([]), { morning: undefined, evening: undefined });
+});
+
+test("says why an earlier day's list is showing", () => {
+  const thuEvening = list("2026-12-24", "evening");
+  const thuMorning = list("2026-12-24", "morning");
+  const friMorning = list("2026-12-25", "morning");
+  const friEvening = list("2026-12-25", "evening");
+  assert.equal(
+    earlierNote(thuEvening, friMorning),
+    "The evening list for Fri 25 Dec isn’t ready yet. It’s due by about 6:30 pm. This is the one from Thu 24 Dec.",
+  );
+  assert.equal(
+    earlierNote(thuMorning, friEvening),
+    "There was no morning list on Fri 25 Dec. This is the one from Thu 24 Dec.",
+  );
+  assert.equal(earlierNote(friMorning, friMorning), null);
+  assert.equal(earlierNote(friMorning, friEvening), null);
 });

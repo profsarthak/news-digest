@@ -8,10 +8,11 @@ export type SlotParam = { searchParams: Promise<{ slot?: string | string[] }> };
 export async function loadLists({ searchParams }: SlotParam): Promise<{
   lists: Record<Slot, ReadingList | undefined>;
   list: ReadingList | undefined;
+  latest: ReadingList | undefined;
 }> {
   const { slot } = await searchParams;
-  const latest = await defaultStore().latestLists(4);
-  const lists = listsBySlot(latest);
+  const newest = await defaultStore().latestLists(4);
+  const lists = listsBySlot(newest);
   const asked = slot === "morning" || slot === "evening" ? lists[slot] : undefined;
-  return { lists, list: asked ?? latest[0] };
+  return { lists, list: asked ?? newest[0], latest: newest[0] };
 }

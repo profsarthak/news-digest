@@ -35,3 +35,14 @@ export function listsBySlot(lists: ReadingList[]): Record<Slot, ReadingList | un
     evening: lists.find((l) => l.slot === "evening"),
   };
 }
+
+/** Why the list on screen is from an earlier day than the newest one, if it is. */
+export function earlierNote(list: ReadingList, latest: ReadingList): string | null {
+  if (list.date >= latest.date) return null;
+  const day = shortDate(latest.date);
+  const why =
+    list.slot === "evening"
+      ? `The evening list for ${day} isn’t ready yet. It’s due by about 6:30 pm.`
+      : `There was no morning list on ${day}.`;
+  return `${why} This is the one from ${shortDate(list.date)}.`;
+}
