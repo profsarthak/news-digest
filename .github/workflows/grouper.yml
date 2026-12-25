@@ -1,17 +1,26 @@
 name: News grouper
 
-# Collects public headlines every hour and builds the morning and evening list
-# when one is due. Free: no paid service is called, and GitHub Actions costs
+# Collects public headlines through the day and builds the morning and evening
+# list when one is due. Free: no paid service is called, and GitHub Actions costs
 # nothing for public repositories.
 #
-# Hourly, because The Hindu's national feed only holds ~2.5 hours of stories.
-# GitHub's timer often runs late, so lists may be built from 4:30 am / 4:30 pm
-# IST to be ready by about 6:30. GitHub also switches timers off after 60 days
-# without a commit: re-enable it under Actions > News grouper.
+# GitHub delays or drops timed runs when it is busy, so most of the 22 tries sit
+# where they matter: 8 between 4:30 and 6:30 am IST, and 8 between 4:30 and
+# 6:30 pm. The rest collect headlines through the day, because on a busy day The
+# Hindu's national feed only holds ~2.5 hours of stories.
+#
+# More tries are not free: each one keeps the Neon database awake for 5 minutes.
+# See "Free limits" in the README before adding any.
+#
+# GitHub also switches timers off after 60 days without a commit: re-enable it
+# under Actions > News grouper.
 
 on:
   schedule:
-    - cron: "17 * * * *"
+    # Times are UTC. India is 5 h 30 min ahead.
+    - cron: "11,26,41,56 23,0 * * *" # 4:41 to 6:26 am IST, every 15 minutes
+    - cron: "11,26,41,56 11,12 * * *" # 4:41 to 6:26 pm IST, every 15 minutes
+    - cron: "26 3,5,7,9,15,17 * * *" # 8:56, 10:56 am, 12:56, 2:56, 8:56, 10:56 pm IST
   workflow_dispatch:
     inputs:
       rebuild:

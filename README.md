@@ -46,7 +46,7 @@ stored under `.data/`, which git ignores.
 | `npm run test:quality` | Runs the real model on two days of headlines that were grouped by hand |
 
 A single run only sees what the feeds hold at that moment. The Hindu's national feed covers about 2.5
-hours, so its news looks thin until the hourly job is collecting.
+hours on a busy day, so its news looks thin until the online job is collecting.
 
 To put it online, follow [DEPLOY.md](./DEPLOY.md).
 
@@ -58,19 +58,33 @@ To put it online, follow [DEPLOY.md](./DEPLOY.md).
 |------|-----:|-----|
 | Headlines | $0 | Public RSS feeds |
 | Grouping | $0 | Open model (all-MiniLM-L6-v2, Apache 2.0) run by the job itself |
-| Hourly job | $0 | GitHub Actions is free for public repositories |
+| Timed job | $0 | GitHub Actions is free for public repositories |
 | Storage | $0 | Neon free plan, two small tables |
 | Website | $0 | Vercel Hobby plan |
 
 If you make the repository private, GitHub gives a monthly allowance of free minutes instead. Check
-that an hourly job fits inside it.
+that 22 runs a day fit inside it.
+
+### Free limits
+
+Checked in each service's documentation on 25 December 2026.
+
+| Service | Limit | What this uses |
+|---------|-------|----------------|
+| Neon | 100 CU-hours a month | About 15, if all 22 daily runs happen. Every 15 minutes all day would be about 66 |
+| Neon | 5 GB sent out a month | About 0.5 MB a run and 0.3 MB each time the page is opened |
+| GitHub Actions | One timed run every 5 minutes at most | 22 a day, about a minute each |
+| Vercel Hobby | 1,000,000 function calls a month | Only when a page is opened. The job does not use Vercel |
+
+Neon is the one to watch. The database stays awake for 5 minutes after each run, so more runs cost more
+of its hours. The figures assume its smallest size, 0.25 CU, and nothing else in the same project.
 
 ---
 
 ## How it works
 
 ```
-GitHub Actions, every hour                      Vercel
+GitHub Actions, up to 22 times a day            Vercel
   1. read 22 public RSS feeds                     /today       the list
   2. drop stock tips, live blogs, sport, ...      /today/all   everything else
   3. keep 4 days of headlines   ──► Neon ──►      /            the archive
@@ -150,7 +164,8 @@ them. The paid pipeline was removed; the last version with it is the git tag `pa
   open the article, so they may open in the browser rather than the Express app.
 - **The timer can stop.** GitHub switches off timers in public repositories after 60 days without a
   commit. Turn it back on under Actions > News grouper.
-- **Timers run late.** Lists can be built from 4:30 am and 4:30 pm so that a late run still lands by 6:30.
+- **Timers run late, or not at all.** GitHub delays or drops timed runs when it is busy. The job tries every
+  15 minutes from 4:30 to 6:30, morning and evening, so that one run gets through in time.
 - **A feed can break.** The other papers carry on, and the page says which one is missing.
 
 ## Disclaimer

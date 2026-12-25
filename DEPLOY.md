@@ -1,6 +1,6 @@
 # Putting the grouper online
 
-Not needed on a PC: see [Run it on your PC](./README.md#run-it-on-your-pc). Online, an hourly **GitHub
+Not needed on a PC: see [Run it on your PC](./README.md#run-it-on-your-pc). Online, a timed **GitHub
 Actions** job writes to **Neon Postgres**, and **Vercel** serves the pages. All three are free at this size.
 
 ## If the site is already live
@@ -8,7 +8,7 @@ Actions** job writes to **Neon Postgres**, and **Vercel** serves the pages. All 
 The archive's site and database can stay as they are.
 
 1. Check that the repository has a `DATABASE_URL` secret: `gh secret list`.
-2. Merge this code into the default branch. Vercel redeploys, and the hourly job turns on by itself.
+2. Merge this code into the default branch. Vercel redeploys, and the timed job turns on by itself.
 3. Start the first run by hand rather than waiting:
 
    ```bash
@@ -26,7 +26,7 @@ The archive's site and database can stay as they are.
 
    Also revoke the key itself in the Anthropic console.
 
-The Hindu's news fills in over the first day, as the hourly job builds up headlines.
+The Hindu's news fills in over the first day, as the job builds up headlines.
 
 ## Starting from nothing
 

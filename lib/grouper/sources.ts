@@ -19,7 +19,7 @@ const MINT = "https://www.livemint.com/rss";
 
 // Public RSS feeds only: headline, blurb and link. Checked on 24 Dec 2026.
 // The Hindu's national feed holds only ~2.5 hours of stories, which is why the
-// job collects every hour.
+// job collects through the day, not just when a list is due.
 //
 // The Indian Express answers 403 to GitHub's servers, so its feeds carry a
 // Google News backup: a public feed too, with headlines and links only.
