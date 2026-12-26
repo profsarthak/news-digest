@@ -1,3 +1,4 @@
+import { isSingleCrime } from "./crime";
 import { articleKey } from "./identity";
 import { isRegional } from "./sources";
 import {
@@ -90,6 +91,8 @@ function scoreOf(articles: Article[], topic: Group["topic"], now: number): numbe
     if (articles.some((a) => a.paper === "The Indian Express")) s += 1;
     if (articles.some((a) => a.paper === "The Hindu" && !isRegional(a.url))) s += 0.5;
     if (articles.every((a) => isRegional(a.url) || path(a).includes("/legal-news/"))) s -= 1;
+    // Takes away more than a second paper adds, but less than a third one does.
+    if (isSingleCrime(articles.map((a) => a.title))) s -= 4;
   }
   if (topic === "money") {
     if (articles.some((a) => BIG_PICTURE.test(a.title))) s += 0.75;

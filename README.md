@@ -110,7 +110,9 @@ So expect a few mistakes a day. It leans towards keeping stories apart: you may 
 rarely a story hidden inside the wrong group.
 
 **Picking.** Stories covered by more papers come first, then those with more articles, with small
-nudges for national news, freshness and variety. It cannot judge importance the way an editor would.
+nudges for national news, freshness and variety. A crime against one person ranks lower, so it
+mostly lands under "everything else" unless all three papers carried it. It cannot judge importance the way
+an editor would.
 
 ---
 
@@ -119,6 +121,7 @@ nudges for national news, freshness and variety. It cannot judge importance the 
 | To change | Edit |
 |-----------|------|
 | Papers and feeds, sections, unwanted headlines | [`lib/grouper/sources.ts`](./lib/grouper/sources.ts) |
+| Which headlines count as a single crime case | [`lib/grouper/crime.ts`](./lib/grouper/crime.ts) |
 | How many stories per section, and in which list | `PLAN` in [`lib/grouper/select.ts`](./lib/grouper/select.ts) |
 | When lists are due | [`lib/grouper/slots.ts`](./lib/grouper/slots.ts) |
 | How cautious grouping is | `JOIN_AT` in [`lib/grouper/group.ts`](./lib/grouper/group.ts), then run `npm run test:quality` |

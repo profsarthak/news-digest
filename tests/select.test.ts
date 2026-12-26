@@ -166,3 +166,24 @@ test("a policy story beats a teasing headline", () => {
   ];
   assert.match(section(build({ groups }), "money")[0].lead.title, /insolvency/);
 });
+
+const crime = (paper: Paper) => art(paper, "news", { path: "india/", title: "Man held for wife’s murder", hoursAgo: 1 });
+
+test("a single crime case gives way to other news, even when two papers carried it", () => {
+  const groups = [[crime(IE), crime(TH)], ...many(4, () => [art(IE, "news", { path: "india/", hoursAgo: 12 })])];
+  const l = build({ groups });
+  assert.ok(section(l, "news").every((s) => !/murder/.test(s.lead.title)));
+  assert.ok(l.rest.some((s) => s.key === "news" && /murder/.test(s.stories[0].lead.title)), "still under everything else");
+});
+
+test("a single crime case still fills the list on a thin day", () => {
+  const groups = [[crime(IE), crime(TH)], [art(IE, "news", { path: "india/" })]];
+  const news = section(build({ groups }), "news");
+  assert.equal(news.length, 2);
+  assert.match(news[1].lead.title, /murder/);
+});
+
+test("a crime case that all three papers carried beats a one-paper story", () => {
+  const groups = [[crime(IE), crime(TH), crime(MT)], ...many(4, () => [art(IE, "news", { path: "india/" })])];
+  assert.match(section(build({ groups }), "news")[0].lead.title, /murder/);
+});
