@@ -187,3 +187,30 @@ test("a crime case that all three papers carried beats a one-paper story", () =>
   const groups = [[crime(IE), crime(TH), crime(MT)], ...many(4, () => [art(IE, "news", { path: "india/" })])];
   assert.match(section(build({ groups }), "news")[0].lead.title, /murder/);
 });
+
+// One headline per topic, in the order the user chose.
+const BY_TOPIC = [
+  "Lok Sabha passes data protection Bill",
+  "Inflation eases to 4% as food prices fall",
+  "Russia and Ukraine agree to a truce",
+  "Congress and AAP fail to agree on seat sharing",
+  "Bus falls into gorge in road accident",
+  "Man held for wife’s murder",
+];
+const express = (title: string, hoursAgo = 2) => art(IE, "news", { path: "india/", title, hoursAgo });
+
+test("one-paper news follows the topic order", () => {
+  const l = build({ groups: [...BY_TOPIC].reverse().map((t) => [express(t)]) });
+  const order = [...section(l, "news"), ...l.rest.find((s) => s.key === "news")!.stories].map((s) => s.lead.title);
+  assert.deepEqual(order, BY_TOPIC);
+});
+
+test("an older policy story beats a brand-new accident", () => {
+  const groups = [[express(BY_TOPIC[4], 0.1)], [art(TH, "news", { path: "news/national/", title: BY_TOPIC[0], hoursAgo: 14 })]];
+  assert.equal(section(build({ groups }), "news")[0].lead.title, BY_TOPIC[0]);
+});
+
+test("a second paper still counts for more than the topic", () => {
+  const accident = [express(BY_TOPIC[4], 6), art(TH, "news", { path: "news/national/", title: BY_TOPIC[4], hoursAgo: 6 })];
+  assert.equal(section(build({ groups: [[express(BY_TOPIC[0], 0.1)], accident] }), "news")[0].lead.title, BY_TOPIC[4]);
+});

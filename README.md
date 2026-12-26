@@ -110,9 +110,13 @@ So expect a few mistakes a day. It leans towards keeping stories apart: you may 
 rarely a story hidden inside the wrong group.
 
 **Picking.** Stories covered by more papers come first, then those with more articles, with small
-nudges for national news, freshness and variety. A crime against one person ranks lower, so it
-mostly lands under "everything else" unless all three papers carried it. It cannot judge importance the way
-an editor would.
+nudges for national news, freshness and variety.
+
+Main news also follows a topic order: government and courts, economy, world, party politics, anything else,
+then accidents and weather. Topic counts for less than a second paper does, so a disaster that two papers
+carried can still make the list. A crime against one person comes last, and mostly lands under "everything
+else" unless all three papers carried it. Topics are read from words in the headlines, so a few are wrong. It
+cannot judge importance the way an editor would.
 
 ---
 
@@ -121,6 +125,7 @@ an editor would.
 | To change | Edit |
 |-----------|------|
 | Papers and feeds, sections, unwanted headlines | [`lib/grouper/sources.ts`](./lib/grouper/sources.ts) |
+| The topic order for main news, and its words | [`lib/grouper/topics.ts`](./lib/grouper/topics.ts) |
 | Which headlines count as a single crime case | [`lib/grouper/crime.ts`](./lib/grouper/crime.ts) |
 | How many stories per section, and in which list | `PLAN` in [`lib/grouper/select.ts`](./lib/grouper/select.ts) |
 | When lists are due | [`lib/grouper/slots.ts`](./lib/grouper/slots.ts) |
