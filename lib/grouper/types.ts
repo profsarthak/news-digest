@@ -31,7 +31,7 @@ export type Story = {
   lead: Article;
   /** The same story elsewhere. */
   also: Article[];
-  /** True when an earlier list already gave this story and it has moved on. */
+  /** True when an earlier list gave this story and there is something new on it. */
   update?: boolean;
 };
 

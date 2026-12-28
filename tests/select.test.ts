@@ -106,6 +106,58 @@ test("the evening never repeats a morning story, even through another paper", ()
   assert.deepEqual([updates[0].lead.url, updates[0].update], [later.url, true]);
 });
 
+/** A story the reader got ten hours ago, and what the papers have run on it. */
+function running(reports: Article[]) {
+  const given = art(IE, "news", { path: "india/", hoursAgo: 12 });
+  const first = build({ slot: "morning", groups: [[given]], now: new Date(NOW.getTime() - 10 * 3_600_000) });
+  return { given, groups: [[given, ...reports], ...fullDay().groups], previous: [first] };
+}
+const inUpdates = (l: ReadingList) => (l.rest.find((s) => s.key === "updates")?.stories ?? []).map((s) => s.lead.url);
+
+test("a story comes back to main news when all three papers have new reports on it", () => {
+  const news = [art(IE, "news", { path: "world/", title: "US strikes Cuba" }), art(TH, "news"), art(MT, "news")];
+  const { given, ...input } = running(news);
+  const l = build(input);
+  const back = section(l, "news").find((s) => s.lead.url === news[0].url);
+  assert.ok(back, "picked again");
+  assert.equal(back.update, true, "and marked, so the page can say so");
+  assert.equal(back.also.length, 2);
+  assert.ok(![...urls(l, "sections"), ...urls(l, "rest")].includes(given.url), "what was already given stays out");
+  assert.deepEqual(inUpdates(l), [], "and it is not listed twice");
+});
+
+test("a smaller update stays under Story updates", () => {
+  const cases: [string, Article[]][] = [
+    ["two papers", [art(IE, "news", { path: "world/" }), art(TH, "news")]],
+    ["the third paper wrote before the last list", [art(IE, "news", { path: "world/" }), art(TH, "news"), art(MT, "news", { hoursAgo: 11 })]],
+    ["the third paper only explains it", [art(TH, "news"), art(MT, "news"), art(IE, "explained", { path: "explained/explained-global/" })]],
+  ];
+  for (const [why, reports] of cases) {
+    const l = build(running(reports));
+    assert.ok(!section(l, "news").some((s) => reports.includes(s.lead)), why);
+    assert.equal(inUpdates(l).length, 1, why);
+  }
+});
+
+test("a big update that misses the cut is still found under Story updates", () => {
+  const crash = (paper: Paper) => art(paper, "news", { title: "Three killed in road accident" });
+  const news = [IE, TH, MT].map((p) => crash(p as Paper));
+  const input = running(news);
+  const bills = many(4, () => [IE, TH, MT].map((p) => art(p as Paper, "news", { title: "Lok Sabha passes Bill" })));
+  const l = build({ ...input, groups: [...bills, ...input.groups] });
+  assert.deepEqual(inUpdates(l), [news[0].url]);
+  assert.ok(!l.rest.find((s) => s.key === "news")!.stories.some((s) => s.lead.url === news[0].url));
+});
+
+test("a story split into two groups comes back only once", () => {
+  const given = [art(IE, "news", { path: "world/", hoursAgo: 12 }), art(TH, "news", { hoursAgo: 12 })];
+  const first = build({ slot: "morning", groups: [given], now: new Date(NOW.getTime() - 10 * 3_600_000) });
+  const half = (old: Article) => [old, ...[IE, TH, MT].map((p) => art(p as Paper, "news", { path: "world/", title: "Ex-PM turned back at border" }))];
+  const l = build({ groups: [half(given[0]), half(given[1]), ...fullDay().groups], previous: [first] });
+  assert.equal(section(l, "news").filter((s) => s.update).length, 1);
+  assert.equal(inUpdates(l).length, 1, "the other half is still there to find");
+});
+
 test("a story already given with nothing new is left out entirely", () => {
   const a = art(IE, "news", { path: "india/", hoursAgo: 12 });
   const first = build({ slot: "morning", groups: [[a]], now: new Date(NOW.getTime() - 10 * 3_600_000) });

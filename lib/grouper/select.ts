@@ -47,6 +47,8 @@ type Group = {
   topic: "news" | "money" | "explained";
   score: number;
   story: Story;
+  /** The stories in earlier lists that this one carries on from. */
+  earlier: Story[];
 };
 
 /** News or money, by majority. Explained pieces on their own are neither. */
@@ -102,6 +104,15 @@ function scoreOf(articles: Article[], topic: Group["topic"], now: number): numbe
   return s;
 }
 
+/**
+ * An update big enough for main news again: all three papers have reported on
+ * the story since the reader last got it. Explained pieces are not reports.
+ */
+function isBigUpdate(unseen: Article[], lastGiven: number): boolean {
+  const reports = unseen.filter((a) => a.kind !== "explained" && time(a) > lastGiven);
+  return new Set(reports.map((a) => a.paper)).size === PAPERS.length;
+}
+
 /** Mint's corners, so four money stories are not four company results. */
 function corner(a: Article): string {
   const top = path(a).split("/")[1];
@@ -140,7 +151,7 @@ export type BuildInput = {
   groups: Article[][];
   /** Editorials, op-eds, Text & Context and other opinion. Never grouped. */
   opinion: Article[];
-  /** Earlier lists, so nothing is given twice. */
+  /** Earlier lists, so no article is given twice. */
   previous: ReadingList[];
   date: string;
   slot: Slot;
@@ -151,29 +162,46 @@ export function buildList({ groups, opinion, previous, date, slot, now }: BuildI
   const t = now.getTime();
   const within = (a: Article, hours: number) => t - time(a) <= hours * HOUR;
   const isFresh = (a: Article) => within(a, a.kind === "explained" ? EXPLAINED_HOURS : NEWS_HOURS);
-  const givenBefore = previous.flatMap((l) =>
-    l.sections.flatMap((s) => s.stories.flatMap((x) => [x.lead, ...x.also])),
-  );
-  const givenIds = new Set(givenBefore.flatMap((a) => [a.url, articleKey(a)]));
-  const wasGiven = (a: Article) => givenIds.has(a.url) || givenIds.has(articleKey(a));
+  /** The story each article was given in, and when, by link and by headline. */
+  const given = new Map<string, { story: Story; at: number }>();
+  for (const l of [...previous].sort((a, b) => Date.parse(a.builtAt) - Date.parse(b.builtAt)))
+    for (const story of l.sections.flatMap((s) => s.stories))
+      for (const a of [story.lead, ...story.also])
+        for (const id of [a.url, articleKey(a)]) given.set(id, { story, at: Date.parse(l.builtAt) });
+  const givenIn = (a: Article) => given.get(a.url) ?? given.get(articleKey(a));
 
-  const fresh: Group[] = [];
+  const candidates: Group[] = [];
   const updates: Story[] = [];
   for (const group of groups) {
-    const articles = group.filter(isFresh);
+    const articles = group.filter((a) => isFresh(a) && !givenIn(a));
     if (articles.length === 0) continue;
-    if (group.some(wasGiven)) {
-      const unseen = articles.filter((a) => !wasGiven(a));
-      if (unseen.length) updates.push({ ...toStory(unseen, topicOf(unseen)), update: true });
-      continue;
-    }
     const topic = topicOf(articles);
-    fresh.push({ articles, topic, score: scoreOf(articles, topic, t), story: toStory(articles, topic) });
+    const story = toStory(articles, topic);
+    const before = group.flatMap((a) => givenIn(a) ?? []);
+    if (before.length) {
+      story.update = true;
+      if (topic !== "news" || !isBigUpdate(articles, Math.max(...before.map((x) => x.at)))) {
+        updates.push(story);
+        continue;
+      }
+    }
+    candidates.push({ articles, topic, score: scoreOf(articles, topic, t), story, earlier: before.map((x) => x.story) });
   }
-  fresh.sort((a, b) => b.score - a.score || newestFirst(a.story.lead, b.story.lead));
+  candidates.sort((a, b) => b.score - a.score || newestFirst(a.story.lead, b.story.lead));
+
+  // The grouping can split a running story in two. Only its best half comes back.
+  const returned = new Set<Story>();
+  const fresh = candidates.filter((g) => {
+    if (g.earlier.some((s) => returned.has(s))) {
+      updates.push(g.story);
+      return false;
+    }
+    g.earlier.forEach((s) => returned.add(s));
+    return true;
+  });
 
   const pieces = opinion
-    .filter((a) => !wasGiven(a) && within(a, a.kind === "textcontext" ? TEXT_CONTEXT_HOURS : OPINION_HOURS))
+    .filter((a) => !givenIn(a) && within(a, a.kind === "textcontext" ? TEXT_CONTEXT_HOURS : OPINION_HOURS))
     .sort(newestFirst);
 
   const ofTopic = (topic: Group["topic"]) => fresh.filter((g) => g.topic === topic);
@@ -200,9 +228,10 @@ export function buildList({ groups, opinion, previous, date, slot, now }: BuildI
 
   const picked = new Set(sections.flatMap((s) => s.stories.map((x) => x.lead.url)));
   const left = (stories: Story[]) => stories.filter((s) => !picked.has(s.lead.url));
+  const leftNews = left(ofTopic("news").map((g) => g.story));
   const rest: Section[] = [
-    { key: "updates" as const, stories: updates },
-    { key: "news" as const, stories: left(ofTopic("news").map((g) => g.story)) },
+    { key: "updates" as const, stories: [...leftNews.filter((s) => s.update), ...updates] },
+    { key: "news" as const, stories: leftNews.filter((s) => !s.update) },
     { key: "explained" as const, stories: left(ofTopic("explained").map((g) => g.story)) },
     { key: "money" as const, stories: left(ofTopic("money").map((g) => g.story)) },
     { key: "opinion" as const, stories: left(pieces.map((lead) => ({ lead, also: [] }))) },

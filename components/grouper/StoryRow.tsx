@@ -19,6 +19,11 @@ export function StoryRow({ story, tickable = false }: Props) {
         <div className="w-4 shrink-0" />
       )}
       <div className="min-w-0 flex-1">
+        {tickable && story.update && (
+          <p className="mb-2 font-mono text-[11px] uppercase leading-none tracking-[0.06em] text-ink-600">
+            Update to an earlier story
+          </p>
+        )}
         <a href={lead.url} target="_blank" rel="noopener noreferrer" className="group/link block">
           <h3
             className={`font-display font-semibold leading-[1.18] tracking-[-0.02em] text-ink-900 group-has-checked:text-ink-500 group-has-checked:line-through group-has-checked:decoration-muted-fg ${tickable ? "text-[19px]" : "text-base"}`}

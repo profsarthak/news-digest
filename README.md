@@ -13,7 +13,9 @@ model that runs on your own machine or inside the free job.
 | Morning: think | 6:30 am IST | 3 main news, then The Hindu's editorial, op-ed and Text & Context | ~23 min |
 | Evening: catch up | 6:30 pm IST | 4 main news, 2 Express Explained, 4 Mint money and tech | ~34 min |
 
-- A story in the morning list never repeats in the evening. New developments go under "Story updates".
+- No article is given twice. New developments on a story you already had go under "Story updates".
+- One exception: when all three papers have new reports on it since you last had it, the story can come back
+  to main news, marked "Update to an earlier story".
 - Everything that did not make the list sits behind one link, `/today/all`.
 - Ticks are saved in your browser only.
 - Reading times are rough guesses per type of piece. The feeds do not say how long an article is.

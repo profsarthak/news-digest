@@ -88,6 +88,7 @@ const JUNK = new RegExp(
   [
     "\\bdividend\\b", "multibagger", "penny stock", "stock split", "bonus issue",
     "(small|mid|large)cap stock", "share price", "target price", "price target",
+    "\\btarget, (sl|stop)\\b", "stop[- ]?loss",
     "stocks? to (buy|watch)", "buy or sell", "should you buy", "do you own", "record date",
     "\\bstock under\\b", "shares? (surges?|zooms?|jumps?|crash(es)?|rall(y|ies)|up \\d)",
     "trade holiday", "stock market holiday", "live updates", "news updates", "live blog",

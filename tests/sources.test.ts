@@ -52,6 +52,8 @@ test("spots stock tips, live blogs and exam notices", () => {
     "Parliament Winter Session Live Updates: Raghav Chadha attacks Punjab CM",
     "India News Updates, 24 December 2026: 14 Poonch terrorists operating",
     "J&K Bank PO admit card 2026 out at jkb.bank.in",
+    "Park Medi World shares rise despite muted trends; Equirus Securities sees 37% more gains | Target, SL",
+    "Tata Motors: Should investors hold? Analyst suggests stop-loss at ₹610",
   ])
     assert.equal(isJunk(t), true, t);
 });
@@ -62,6 +64,8 @@ test("keeps real stories that merely mention markets or exams", () => {
     "Bill to raise FDI limit in PSU banks sent to Standing Committee",
     "What’s the row over the CLAT 2027? | Explained",
     "Food inflation broadens as price pressures spread across states: RBI",
+    "SpiceJet shares rise after CMD Singh offers to step down",
+    "India misses export target, SLBC data shows",
   ])
     assert.equal(isJunk(t), false, t);
 });
