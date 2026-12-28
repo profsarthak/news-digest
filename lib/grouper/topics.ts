@@ -1,17 +1,18 @@
 import { isSingleCrime } from "./crime";
 
 // Sorts main news by topic, from headline words alone. The reader's order, best
-// first, is TOPIC_POINTS. It nudges: a second paper is worth 2.5 points, so the
-// gap from government to disaster stays below that.
+// first, is TOPIC_POINTS. For scale: a second paper adds about 2.5 points and a
+// third about 2, so a one-paper policy story beats an accident or an oddity in
+// two papers, but not one in all three.
 export const TOPIC_POINTS = {
-  government: 1.25,
-  economy: 0.9,
-  world: 0.55,
-  politics: 0.2,
+  government: 3.5,
+  economy: 3,
+  world: 2.4,
+  politics: 1.1,
   other: 0,
-  disaster: -0.75,
-  // More than a second paper adds, but less than a third one does.
-  crime: -4,
+  disaster: -1.25,
+  // Keeps a case in two papers below everything, and one in all three above the odds and ends.
+  crime: -4.75,
 };
 export type NewsTopic = keyof typeof TOPIC_POINTS;
 
@@ -68,7 +69,7 @@ const DISASTER = words([
   "\\b(earth)?quake\\b", "\\bfloods?\\b", "\\b(land|mud)slides?\\b", "\\bcyclone\\b", "\\bstorm\\b", "\\bheavy (rain|snow)", "\\brainfall\\b", "\\bsnow(fall)?\\b", "\\bfog\\b",
   "\\b(cold|heat) ?wave\\b", "\\bsevere cold\\b", "\\bblaze\\b", "\\bgutted\\b", "\\bfire (breaks|kills|at|on|in)\\b", "\\b(major|massive) fire\\b",
   "\\b(road|train|rail|bus|car|plane|air) (accident|crash|collision)", "\\bcar (crashes|collides)\\b", "\\b(falls|plunges) into (a )?(gorge|river|well|canal|valley)\\b", "\\bderail", "\\bcapsiz", "\\bstampede\\b",
-  "\\bmine (blast|explosion|collapse)\\b", "\\bexplosion\\b", "\\bbuilding collapse", "\\btrapped\\b", "\\bfeared dead\\b", "\\bdeath toll\\b",
+  "\\bmine (blast|explosion|collapse)\\b", "\\bexplosion\\b", "\\bbuilding collapse", "\\btrapped\\b", "\\bcrushed (under|beneath|to death)\\b", "\\bboulders?\\b", "\\bdrown(s|ed|ing)?\\b", "\\belectrocut", "\\bfeared dead\\b", "\\bdeath toll\\b",
   "\\b(elephant|tusker|leopard|tiger)\\b", "\\bflights?\\b.*\\bcancel",
 ]);
 

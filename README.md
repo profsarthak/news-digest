@@ -113,10 +113,10 @@ rarely a story hidden inside the wrong group.
 nudges for national news, freshness and variety.
 
 Main news also follows a topic order: government and courts, economy, world, party politics, anything else,
-then accidents and weather. Topic counts for less than a second paper does, so a disaster that two papers
-carried can still make the list. A crime against one person comes last, and mostly lands under "everything
-else" unless all three papers carried it. Topics are read from words in the headlines, so a few are wrong. It
-cannot judge importance the way an editor would.
+then accidents and weather. Topic counts for more than a second paper does: a policy story in one paper beats
+an accident in two, but not one in all three. A crime against one person comes last, and mostly lands under
+"everything else". Topics are read from words in the headlines, so a few are wrong. It cannot judge importance
+the way an editor would.
 
 ---
 

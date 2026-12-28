@@ -78,6 +78,9 @@ test("headlines it first got wrong on 26 December", () => {
     ["disaster", "Fresh snowfall in Kashmir hits Srinagar airport operations; brings road, rail traffic to halt"],
     ["disaster", "19 Sabarimala pilgrims injured as minibus falls into gorge in Idukki"],
     ["disaster", "All flights from Srinagar airport cancelled on Saturday due to adverse weather"],
+    ["disaster", "4 from Odisha crushed under boulder while heading to Jammu from Kashmir"],
+    ["disaster", "At least four tourists killed as boulder crushes cab on Jammu-Srinagar highway"],
+    ["politics", "In battle for Chandigarh, BJP trumps Congress, AAP routed"],
     ["other", "Who is Aman Bhutani? GoDaddy CEO flags 3 mistakes candidates make during job interviews"],
   ];
   assert.deepEqual(fixed.map(([, t]) => [newsTopic([{ title: t }]), t]).filter(([got], i) => got !== fixed[i][0]), []);

@@ -210,7 +210,30 @@ test("an older policy story beats a brand-new accident", () => {
   assert.equal(section(build({ groups }), "news")[0].lead.title, BY_TOPIC[0]);
 });
 
-test("a second paper still counts for more than the topic", () => {
-  const accident = [express(BY_TOPIC[4], 6), art(TH, "news", { path: "news/national/", title: BY_TOPIC[4], hoursAgo: 6 })];
-  assert.equal(section(build({ groups: [[express(BY_TOPIC[0], 0.1)], accident] }), "news")[0].lead.title, BY_TOPIC[4]);
+/** The same story in the first `papers` papers. */
+const carried = (title: string, papers: number, hoursAgo = 1) =>
+  [IE, TH, MT].slice(0, papers).map((p) => art(p as Paper, "news", { path: p === IE ? "india/" : "news/national/", title, hoursAgo }));
+const first = (groups: Article[][]) => section(build({ groups }), "news")[0].lead.title;
+
+test("a one-paper policy story beats an accident that two papers carried", () => {
+  assert.equal(first([[express(BY_TOPIC[0], 14)], carried(BY_TOPIC[4], 2)]), BY_TOPIC[0]);
+});
+
+test("a one-paper policy story beats an odd story that two papers carried", () => {
+  const odd = "23 juveniles escape Korba observation home, Shawshank Redemption style";
+  assert.equal(first([[express(BY_TOPIC[0], 14)], carried(odd, 2)]), BY_TOPIC[0]);
+});
+
+test("a disaster that all three papers carried still beats a one-paper policy story", () => {
+  assert.equal(first([[express(BY_TOPIC[0], 0.1)], carried(BY_TOPIC[4], 3, 12)]), BY_TOPIC[4]);
+});
+
+test("within one topic, more papers still come first", () => {
+  assert.equal(first([[express("Lok Sabha passes ports Bill", 0.1)], carried(BY_TOPIC[0], 2, 12)]), BY_TOPIC[0]);
+});
+
+test("a single crime case in two papers stays below everything else", () => {
+  const groups = [carried(BY_TOPIC[5], 2), [express(BY_TOPIC[4], 14)], [express("Story one", 14)], [express("Story two", 14)], [express("Story three", 14)]];
+  const l = build({ groups });
+  assert.equal(l.rest.find((s) => s.key === "news")!.stories.at(-1)!.lead.title, BY_TOPIC[5]);
 });
