@@ -16,6 +16,8 @@ model that runs on your own machine or inside the free job.
 - No article is given twice. New developments on a story you already had go under "Story updates".
 - One exception: when all three papers have new reports on it since you last had it, the story can come back
   to main news, marked "Update to an earlier story".
+- A story you last had more than two days ago can come back like any other. It gets the same mark if the
+  papers kept reporting on it in between.
 - Everything that did not make the list sits behind one link, `/today/all`.
 - Ticks are saved in your browser only.
 - Reading times are rough guesses per type of piece. The feeds do not say how long an article is.

@@ -158,6 +158,49 @@ test("a story split into two groups comes back only once", () => {
   assert.equal(inUpdates(l).length, 1, "the other half is still there to find");
 });
 
+/** A story given three days ago, whose first report is now too old to be grouped. */
+function longRunning() {
+  const at = (hoursAgo: number) => new Date(NOW.getTime() - hoursAgo * 3_600_000);
+  const given = art(IE, "news", { path: "world/", hoursAgo: 62 });
+  const followUp = art(TH, "news", { hoursAgo: 40 });
+  const first = build({ groups: [[given]], opinion: [], now: at(60) });
+  const second = build({ groups: [[given, followUp]], opinion: [], previous: [first], now: at(36) });
+  assert.deepEqual(inUpdates(second), [followUp.url]);
+  return { followUp, previous: [second, first] };
+}
+
+test("a story last given days ago is marked too, and picked as before", () => {
+  const { followUp, previous } = longRunning();
+  const report = art(IE, "news", { path: "world/", title: "Cabinet clears Bill" });
+  const l = build({ groups: [[followUp, report], ...fullDay().groups], previous });
+  const back = section(l, "news").find((s) => s.lead.url === report.url);
+  assert.ok(back, "one paper is still enough after two days");
+  assert.equal(back.update, true);
+});
+
+test("the mark lasts for as long as the story runs, picked or not", () => {
+  const { followUp, previous } = longRunning();
+  const next = art(MT, "news", { hoursAgo: 20 });
+  const bills = many(4, () => [IE, TH, MT].map((p) => art(p as Paper, "news", { hoursAgo: 20 })));
+  const third = build({ groups: [[followUp, next], ...bills], opinion: [], previous, now: new Date(NOW.getTime() - 18 * 3_600_000) });
+  assert.deepEqual(inUpdates(third), [next.url], "missed the cut");
+  const report = art(IE, "news", { path: "world/", title: "Cabinet clears Bill" });
+  const l = build({ groups: [[next, report], ...fullDay().groups], previous: [third] });
+  assert.equal(section(l, "news").find((s) => s.lead.url === report.url)?.update, true);
+});
+
+test("a story that was only under everything else is not marked", () => {
+  const seen = art(TH, "news", { hoursAgo: 12 });
+  const groups = [...many(6, () => [art(IE, "news", { path: "india/", hoursAgo: 12 })]), [seen]];
+  const first = build({ slot: "morning", groups, opinion: [], now: new Date(NOW.getTime() - 10 * 3_600_000) });
+  assert.ok(urls(first, "rest").includes(seen.url));
+  const report = art(IE, "news", { path: "india/", title: "Cabinet clears Bill" });
+  const l = build({ groups: [[seen, report], ...fullDay().groups], previous: [first] });
+  const story = section(l, "news").find((s) => s.lead.url === report.url);
+  assert.ok(story);
+  assert.equal(story.update, undefined);
+});
+
 test("a story already given with nothing new is left out entirely", () => {
   const a = art(IE, "news", { path: "india/", hoursAgo: 12 });
   const first = build({ slot: "morning", groups: [[a]], now: new Date(NOW.getTime() - 10 * 3_600_000) });

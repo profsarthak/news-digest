@@ -169,6 +169,19 @@ export function buildList({ groups, opinion, previous, date, slot, now }: BuildI
       for (const a of [story.lead, ...story.also])
         for (const id of [a.url, articleKey(a)]) given.set(id, { story, at: Date.parse(l.builtAt) });
   const givenIn = (a: Article) => given.get(a.url) ?? given.get(articleKey(a));
+  /**
+   * Later reports on a given story, as earlier lists marked them. They lead back
+   * to it once the report the reader had is too old to be in the groups.
+   */
+  const followUps = new Set(
+    previous
+      .flatMap((l) => [...l.sections, ...l.rest])
+      .flatMap((s) => s.stories)
+      .filter((s) => s.update)
+      .flatMap((s) => [s.lead, ...s.also])
+      .flatMap((a) => [a.url, articleKey(a)]),
+  );
+  const isFollowUp = (a: Article) => followUps.has(a.url) || followUps.has(articleKey(a));
 
   const candidates: Group[] = [];
   const updates: Story[] = [];
@@ -184,6 +197,8 @@ export function buildList({ groups, opinion, previous, date, slot, now }: BuildI
         updates.push(story);
         continue;
       }
+    } else if (group.some(isFollowUp)) {
+      story.update = true; // Marked, but it competes like any other story.
     }
     candidates.push({ articles, topic, score: scoreOf(articles, topic, t), story, earlier: before.map((x) => x.story) });
   }
