@@ -73,3 +73,20 @@ test("never saves an empty list, so the last good one stays up", () =>
     await assert.rejects(buildDueList(store, embed, evening), /nothing to list/i);
     assert.deepEqual(await store.latestLists(1), []);
   }));
+
+test("NYT stories never reach the matching model, which the paper's terms rule out", () =>
+  withStore(async (store) => {
+    const morning = new Date("2026-12-24T06:00:00+05:30");
+    const nyt: Article = {
+      url: "https://www.nytimes.com/2026/12/23/world/europe/harbour.html", title: "Harbour reopens after strike", blurb: "Ships are back.",
+      paper: "The New York Times", kind: "world", rank: 0, publishedAt: "2026-12-23T20:00:00.000Z",
+    };
+    await store.addArticles([nyt, story("Rafale line for Hyderabad", "indianexpress.com/article/india", "2026-12-23T22:00:00.000Z")], morning);
+    const seen: string[] = [];
+    const list = await buildDueList(store, async (texts) => (seen.push(...texts), embed(texts)), morning);
+    assert.deepEqual(seen.filter((t) => /harbour|ships/i.test(t)), []);
+    assert.deepEqual(list!.sections.map((s) => [s.key, s.stories[0].lead.title]), [
+      ["news", "Rafale line for Hyderabad"],
+      ["world", "Harbour reopens after strike"],
+    ]);
+  }));

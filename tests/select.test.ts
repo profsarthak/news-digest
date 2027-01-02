@@ -4,11 +4,12 @@ import { buildList } from "../lib/grouper/select";
 import type { Article, Kind, Paper, ReadingList } from "../lib/grouper/types";
 
 const NOW = new Date("2026-12-24T17:00:00+05:30");
-const IE = "The Indian Express", TH = "The Hindu", MT = "Mint";
+const IE = "The Indian Express", TH = "The Hindu", MT = "Mint", NYT = "The New York Times";
 const BASE: Record<Paper, string> = {
   [IE]: "https://indianexpress.com/article/",
   [TH]: "https://www.thehindu.com/",
   [MT]: "https://www.livemint.com/",
+  [NYT]: "https://www.nytimes.com/2026/12/24/world/",
 } as Record<Paper, string>;
 
 let n = 0;
@@ -331,4 +332,87 @@ test("a single crime case in two papers stays below everything else", () => {
   const groups = [carried(BY_TOPIC[5], 2), [express(BY_TOPIC[4], 14)], [express("Story one", 14)], [express("Story two", 14)], [express("Story three", 14)]];
   const l = build({ groups });
   assert.equal(l.rest.find((s) => s.key === "news")!.stories.at(-1)!.lead.title, BY_TOPIC[5]);
+});
+
+// Made-up headlines: the NYT's own must not be kept in a public repo.
+const REGIONS = ["europe", "asia", "africa", "americas"];
+const world = (over: Partial<Article> & { hoursAgo?: number; region?: string } = {}) => {
+  const { region = REGIONS[n % REGIONS.length], ...rest } = over;
+  return art(NYT, "world", { path: `${region}/`, ...rest });
+};
+const MORNING = { slot: "morning" as const };
+
+test("the morning has two NYT world stories, for about six more minutes", () => {
+  const l = build({ ...MORNING, world: many(5, world) });
+  assert.deepEqual(shape(l), [["news", 3], ["world", 2], ["opinion", 3]]);
+  assert.equal(l.minutes, build(MORNING).minutes + 6);
+});
+
+test("the evening list has no world section, only world stories under everything else", () => {
+  const l = build({ world: many(3, world) });
+  assert.deepEqual(shape(l), [["news", 4], ["explained", 2], ["money", 4]]);
+  assert.equal(l.rest.find((s) => s.key === "world")!.stories.length, 3);
+});
+
+test("world stories follow the NYT's own order, not the clock", () => {
+  const third = world({ rank: 102, hoursAgo: 1, region: "asia" }), first = world({ rank: 2, hoursAgo: 9, region: "europe" }), second = world({ rank: 100, hoursAgo: 5, region: "africa" });
+  const l = build({ ...MORNING, world: [third, first, second] });
+  assert.deepEqual(section(l, "world").map((s) => s.lead.url), [first.url, second.url]);
+  assert.deepEqual(l.rest.find((s) => s.key === "world")!.stories.map((s) => s.lead.url), [third.url]);
+});
+
+test("the two world stories come from different regions when they can", () => {
+  const a = world({ rank: 1, region: "middleeast" }), b = world({ rank: 2, region: "middleeast" }), c = world({ rank: 3, region: "asia" });
+  const picks = (w: Article[]) => section(build({ ...MORNING, world: w }), "world").map((s) => s.lead.url);
+  assert.deepEqual(picks([a, b, c]), [a.url, c.url]);
+  assert.deepEqual(picks([a, b]), [a.url, b.url]);
+});
+
+test("a world story that main news already has moves under everything else", () => {
+  const indian = art(IE, "news", { path: "world/", title: "Norway ferry sinks off Bergen, 40 rescued" });
+  const same = world({ rank: 1, title: "Ferry Sinks Near Bergen, Norway, and 40 Are Rescued" });
+  const other = world({ rank: 2, title: "Chile Votes on a New Constitution" });
+  const l = build({ ...MORNING, groups: [[indian]], world: [same, other] });
+  assert.deepEqual(section(l, "world").map((s) => s.lead.url), [other.url]);
+  assert.ok(urls(l, "rest").includes(same.url));
+});
+
+test("a world story that an earlier list had is not given again", () => {
+  const indian = art(IE, "news", { path: "world/", title: "Norway ferry sinks off Bergen, 40 rescued", hoursAgo: 14 });
+  const before = build({ groups: [[indian]], opinion: [] });
+  const same = world({ rank: 1, title: "Ferry Sinks Near Bergen, Norway, and 40 Are Rescued" });
+  const read = world({ rank: 2, title: "Chile Votes on a New Constitution" });
+  const fresh = world({ rank: 3, title: "Kenya Opens Its Longest Railway" });
+  const yesterday = build({ ...MORNING, groups: [], opinion: [], world: [read] });
+  const l = build({ ...MORNING, world: [same, read, fresh], previous: [before, yesterday] });
+  assert.deepEqual(section(l, "world").map((s) => s.lead.url), [fresh.url]);
+  assert.ok(!urls(l, "rest").includes(read.url));
+});
+
+test("world stories more than a day old are left out", () => {
+  const l = build({ ...MORNING, world: [world({ hoursAgo: 25 })] });
+  assert.ok(![...l.sections, ...l.rest].some((s) => s.key === "world"));
+});
+
+test("the NYT does not change what counts as a big update: the three Indian papers", () => {
+  const title = "Dam talks: minister meets farmers";
+  const first = art(IE, "news", { path: "india/", hoursAgo: 14, title });
+  const before = build({ groups: [[first]], opinion: [], now: new Date(NOW.getTime() - 12 * 3_600_000) });
+  const again = [IE, TH, MT].map((p) => art(p as Paper, "news", { path: p === IE ? "india/" : "x/", hoursAgo: 1 }));
+  const l = build({ groups: [[first, ...again]], opinion: [], world: [world()], previous: [before] });
+  assert.equal(section(l, "news")[0].update, true);
+});
+
+test("says the NYT is missing only on the list that should have it", () => {
+  assert.deepEqual(build({ ...MORNING, world: [] }).missingPapers, [NYT]);
+  assert.deepEqual(build({ ...MORNING, world: [world()] }).missingPapers, []);
+  assert.deepEqual(build({ world: [] }).missingPapers, []);
+});
+
+test("world stories about India stay under everything else: the Indian papers cover those", () => {
+  const home = ["Delhi Chokes Again", "An Indian Village Rebuilds", "Kashmir Reopens Its Passes"].map((title, i) => world({ rank: i, title }));
+  const near = world({ rank: 8, title: "Bangladesh Sets a Date for Elections", blurb: "The vote follows talks with India." });
+  const l = build({ ...MORNING, world: [...home, near] });
+  assert.deepEqual(section(l, "world").map((s) => s.lead.url), [near.url]);
+  assert.equal(l.rest.find((s) => s.key === "world")!.stories.length, 3);
 });

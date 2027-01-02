@@ -1,11 +1,13 @@
 // Shapes used by the free news grouper. The archive's shapes are in lib/types.ts.
 
-export type Paper = "The Indian Express" | "The Hindu" | "Mint";
+export type Paper = "The Indian Express" | "The Hindu" | "Mint" | "The New York Times";
 
+/** The papers whose stories are matched with each other. The NYT stands apart. */
 export const PAPERS: Paper[] = ["The Indian Express", "The Hindu", "Mint"];
 
 export type Kind =
   | "news"
+  | "world"
   | "money"
   | "explained"
   | "editorial"
@@ -22,6 +24,8 @@ export type Article = {
   kind: Kind;
   /** ISO timestamp from the feed. */
   publishedAt: string;
+  /** Place in the paper's own feed, lowest first. Only for feeds read in order. */
+  rank?: number;
 };
 
 export type Slot = "morning" | "evening";
@@ -35,7 +39,7 @@ export type Story = {
   update?: boolean;
 };
 
-export type SectionKey = "news" | "opinion" | "explained" | "money" | "updates";
+export type SectionKey = "news" | "world" | "opinion" | "explained" | "money" | "updates";
 
 export type Section = {
   key: SectionKey;

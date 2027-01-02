@@ -2,15 +2,15 @@
 
 A free, finite news reader for your phone. Twice a day it reads the public headlines of **The Indian
 Express, The Hindu and Mint**, groups articles about the same story across the three papers, and picks
-a short list that ends. You open the originals in the papers' own apps or sites, with your own
-subscriptions.
+a short list that ends. Each morning it adds two world stories from **The New York Times**. You open the
+originals in the papers' own apps or sites, with your own subscriptions.
 
 **It costs nothing to run.** No AI service is called and no API key is needed. Grouping uses a small open
 model that runs on your own machine or inside the free job.
 
 | List | Ready about | What is in it | Reading time |
 |------|-------------|---------------|-------------:|
-| Morning: think | 6:30 am IST | 3 main news, then The Hindu's editorial, op-ed and Text & Context | ~23 min |
+| Morning: think | 6:30 am IST | 3 main news, 2 NYT world stories, then The Hindu's editorial, op-ed and Text & Context | ~29 min |
 | Evening: catch up | 6:30 pm IST | 4 main news, 2 Express Explained, 4 Mint money and tech | ~34 min |
 
 - No article is given twice. New developments on a story you already had go under "Story updates".
@@ -112,6 +112,11 @@ groups are joined until nothing is alike enough.
 
 So expect a few mistakes a day. It leans towards keeping stories apart: you may see a story twice, but
 rarely a story hidden inside the wrong group.
+
+**World.** The New York Times does not allow its articles in AI systems, so its stories never go through the
+model and do not compete in main news. The World section takes them in the NYT's own order, its home page first,
+from two different regions when it can. A story is skipped when its headline is about India, or shares enough
+words with something already on your lists. So you may sometimes see a story in both places.
 
 **Picking.** Stories covered by more papers come first, then those with more articles, with small
 nudges for national news, freshness and variety.

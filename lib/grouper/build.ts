@@ -10,6 +10,10 @@ const GROUP_HOURS = 48;
 /** Three days of lists: enough to not repeat a slow-burning story. */
 const REMEMBER_LISTS = 6;
 
+/**
+ * The NYT's world reports are left out on purpose: its terms do not allow its
+ * articles in an AI model, and the grouping uses one.
+ */
 const isGrouped = (a: Article) => a.kind === "news" || a.kind === "money" || a.kind === "explained";
 
 /** Makes the list due at `now`. Returns null if it already exists. */
@@ -34,7 +38,8 @@ export async function buildDueList(
   );
   const list = buildList({
     groups,
-    opinion: known.filter((a) => !isGrouped(a)),
+    opinion: known.filter((a) => !isGrouped(a) && a.kind !== "world"),
+    world: known.filter((a) => a.kind === "world"),
     previous: lists.filter((l) => !isThis(l) && Date.parse(l.builtAt) < now.getTime()),
     date,
     slot,

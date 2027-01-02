@@ -11,11 +11,14 @@ export type Feed = {
    * hide the article's address, so the kind has to be given.
    */
   backup?: { query: string; kind: Kind };
+  /** Set to keep the feed's own order: its first story gets this rank. */
+  rankFrom?: number;
 };
 
 const IE = "https://indianexpress.com";
 const TH = "https://www.thehindu.com";
 const MINT = "https://www.livemint.com/rss";
+const NYT = "https://rss.nytimes.com/services/xml/rss/nyt";
 
 // Public RSS feeds only: headline, blurb and link. Checked on 24 Dec 2026.
 // The Hindu's national feed holds only ~2.5 hours of stories, which is why the
@@ -52,6 +55,10 @@ export const FEEDS: Feed[] = [
   { id: "mint-technology", paper: "Mint", url: `${MINT}/technology` },
   { id: "mint-politics", paper: "Mint", url: `${MINT}/politics` },
   { id: "mint-opinion", paper: "Mint", url: `${MINT}/opinion` },
+  // World reports only, in the NYT's own order: its home page first, then its
+  // World page. Home comes last here because the later copy of a story wins.
+  { id: "nyt-world", paper: "The New York Times", url: `${NYT}/World.xml`, rankFrom: 100 },
+  { id: "nyt-home", paper: "The New York Times", url: `${NYT}/HomePage.xml`, rankFrom: 0 },
 ];
 
 // First match wins. A URL that matches nothing is dropped, so sport, lifestyle,
@@ -75,6 +82,8 @@ const SECTIONS: Record<string, [RegExp, Kind][]> = {
     [/^\/(economy|market|companies|industry|technology|money)\//, "money"],
     [/^\/(news|politics)\//, "news"],
   ],
+  // Live blogs and videos start with /live/ and /video/ instead of a date.
+  "www.nytimes.com": [[/^\/\d{4}\/\d\d\/\d\d\/world\//, "world"]],
 };
 
 export function classify(url: string): Kind | null {

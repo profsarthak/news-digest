@@ -99,3 +99,24 @@ export function similarityMatrix(
   }
   return sim;
 }
+
+/**
+ * From this score up, shared words alone say two articles tell the same story.
+ * On 2 Jan 2027 every pair above it was right; the first wrong one scored 0.10.
+ */
+const SAME_WORDS_AT = 0.11;
+
+/**
+ * The pieces that tell a story already in `covered`, by shared words only. For
+ * papers whose terms keep their articles out of AI models. `others` are not
+ * compared: they only show which words are rare.
+ */
+export function repeatsByWords(pieces: Article[], covered: Article[], others: Article[]): Set<Article> {
+  const counted = new Set(covered.map((a) => a.url));
+  const all = [...pieces, ...covered, ...others.filter((a) => !counted.has(a.url))];
+  const noMeaning = all.map(() => []);
+  const sim = similarityMatrix(all, noMeaning, noMeaning);
+  return new Set(
+    pieces.filter((_, i) => covered.some((_, j) => sim[i][pieces.length + j] >= SAME_WORDS_AT)),
+  );
+}

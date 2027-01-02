@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 };
 export const dynamic = "force-dynamic";
 
-const TAB_LABEL = { news: "News", opinion: "Opinion", explained: "Explained", money: "Money", updates: "Updates" };
+const TAB_LABEL = { news: "News", world: "World", opinion: "Opinion", explained: "Explained", money: "Money", updates: "Updates" };
 
 export default async function TodayPage(props: SlotParam) {
   const { lists, list, latest } = await loadLists(props);

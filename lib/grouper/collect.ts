@@ -53,13 +53,15 @@ async function readItems(xml: string): Promise<RawItem[]> {
 }
 
 export async function parseFeed(xml: string, feed: Feed): Promise<Article[]> {
-  return (await readItems(xml)).flatMap(({ url, title, blurb, publishedAt }) => {
+  const articles = (await readItems(xml)).flatMap(({ url, title, blurb, publishedAt }): Article[] => {
     if (isJunk(title)) return [];
     const byUrl = classify(url);
     const labelled = byUrl === "news" && /\|\s*explained$/i.test(title) ? "explained" : byUrl;
     const kind = feed.kind ?? labelled;
     return kind ? [{ url, title, blurb, paper: feed.paper, kind, publishedAt }] : [];
   });
+  const { rankFrom } = feed;
+  return rankFrom === undefined ? articles : articles.map((a, i) => ({ ...a, rank: rankFrom + i }));
 }
 
 /** Google News adds " - Publisher" to headlines, and its blurbs only repeat them. */

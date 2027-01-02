@@ -1,4 +1,4 @@
-// The free daily job. Collects the three papers' public feeds, and makes the
+// The free daily job. Collects the papers' public feeds, and makes the
 // morning or evening list when one is due. Calls no paid service.
 //
 //   npm run grouper                     collect, then build the due list if missing

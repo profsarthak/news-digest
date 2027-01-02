@@ -142,13 +142,38 @@ test("every Indian Express feed has a backup", () => {
   assert.ok(FEEDS.filter((f) => f.paper === "The Indian Express").every((f) => f.backup));
 });
 
-test("only reads the three papers' own public feeds", () => {
+test("only reads the papers' own public feeds", () => {
   const hosts = new Set(FEEDS.map((f) => new URL(f.url).hostname));
-  assert.deepEqual([...hosts].sort(), ["indianexpress.com", "www.livemint.com", "www.thehindu.com"]);
+  assert.deepEqual([...hosts].sort(), ["indianexpress.com", "rss.nytimes.com", "www.livemint.com", "www.thehindu.com"]);
 });
 
 test("backup searches avoid the forms Google News silently ignores", () => {
   // Checked by hand on 25 Dec 2026: brackets dropped half of an OR search, and
   // -inurl: excluded nothing. Plain OR and -site: do work.
   for (const f of FEEDS) assert.doesNotMatch(f.backup?.query ?? "", /[()]|inurl:/, f.id);
+});
+
+test("keeps the order a ranked feed gives its stories", async () => {
+  const nyt: Feed = { id: "nyt-world", paper: "The New York Times", url: "https://n/world", rankFrom: 100 };
+  const got = await parseFeed(
+    rss(
+      item("Harbour reopens", "https://www.nytimes.com/2027/01/01/world/europe/a.html") +
+        item("A live post", "https://www.nytimes.com/live/2027/01/01/world/b") +
+        item("Talks resume", "https://www.nytimes.com/2027/01/01/world/asia/c.html"),
+    ),
+    nyt,
+  );
+  assert.deepEqual(got.map((a) => [a.title, a.kind, a.rank]), [["Harbour reopens", "world", 100], ["Talks resume", "world", 101]]);
+});
+
+test("a story on the NYT's home page keeps that place, not its lower one on the World page", async () => {
+  const same = "https://www.nytimes.com/2027/01/01/world/asia/c.html";
+  const { articles } = await collect(
+    async (url) => rss(url.includes("HomePage") ? item("Talks resume", same) : url.includes("World") ? item("Harbour reopens", "https://www.nytimes.com/2027/01/01/world/europe/a.html") + item("Talks resume", same) : ""),
+    FEEDS.filter((f) => f.paper === "The New York Times"),
+    new Date("2026-12-24T12:00:00Z"),
+  );
+  const rank = Object.fromEntries(articles.map((a) => [a.title, a.rank!]));
+  assert.equal(articles.length, 2);
+  assert.ok(rank["Talks resume"] < rank["Harbour reopens"]);
 });

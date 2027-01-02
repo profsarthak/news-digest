@@ -2,6 +2,7 @@ import type { ReadingList, SectionKey, Slot, Story } from "./types";
 
 export const SECTION_TITLE: Record<SectionKey, string> = {
   news: "Main news",
+  world: "World",
   opinion: "Opinion",
   explained: "Explained",
   money: "Money & tech",

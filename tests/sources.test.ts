@@ -69,3 +69,12 @@ test("keeps real stories that merely mention markets or exams", () => {
   ])
     assert.equal(isJunk(t), false, t);
 });
+
+test("takes the NYT's world reports, and skips its live blogs, videos and other desks", () => {
+  const nyt = (path: string) => classify(`https://www.nytimes.com${path}`);
+  assert.equal(nyt("/2027/01/01/world/europe/a-story.html"), "world");
+  assert.equal(nyt("/live/2027/01/01/world/a-live-blog"), null);
+  assert.equal(nyt("/video/world/americas/100000011375389/a-video.html"), null);
+  assert.equal(nyt("/2027/01/01/us/politics/a-story.html"), null);
+  assert.equal(nyt("/2027/01/01/opinion/a-column.html"), null);
+});

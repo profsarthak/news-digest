@@ -1,4 +1,5 @@
 import { articleKey } from "./identity";
+import { repeatsByWords } from "./similarity";
 import { isRegional } from "./sources";
 import { newsTopic, TOPIC_POINTS } from "./topics";
 import {
@@ -15,13 +16,13 @@ import {
 
 /** What each slot is for. Change the numbers here to change the reading time. */
 const PLAN: Record<Slot, Partial<Record<SectionKey, number>>> = {
-  morning: { news: 3, opinion: 3 },
+  morning: { news: 3, world: 2, opinion: 3 },
   evening: { news: 4, explained: 2, money: 4 },
 };
 
 // The feeds do not say how long a piece is, so these are rough guesses.
 const MINUTES: Record<Kind, number> = {
-  news: 3, money: 3, editorial: 3, explained: 5, oped: 5, opinion: 5, textcontext: 6,
+  news: 3, world: 3, money: 3, editorial: 3, explained: 5, oped: 5, opinion: 5, textcontext: 6,
 };
 
 const HOUR = 3_600_000;
@@ -30,6 +31,8 @@ const NEWS_HOURS = 15;
 /** Slower pieces stay worth reading for longer. */
 const EXPLAINED_HOURS = 36;
 const OPINION_HOURS = 48;
+/** The World section comes once a day. */
+const WORLD_HOURS = 24;
 /** Text & Context publishes only a piece or so a day. */
 const TEXT_CONTEXT_HOURS = 96;
 
@@ -146,11 +149,29 @@ function pickOpinion(pieces: Article[], count: number): Article[] {
   return picks;
 }
 
+/** The Indian papers cover these better, so they do not take a world slot. */
+const ABOUT_INDIA = /\bIndian?s?\b|\bKashmir|\bModi\b|\bDelhi\b|\bMumbai\b/;
+
+/** The paper's own order, but from two parts of the world when it can. */
+function pickWorld(pieces: Article[], count: number): Article[] {
+  const region = (a: Article) => path(a).split("/")[5];
+  const left = [...pieces];
+  const picks: Article[] = [];
+  while (picks.length < count && left.length) {
+    const next = left.find((a) => !picks.some((p) => region(p) === region(a))) ?? left[0];
+    picks.push(next);
+    left.splice(left.indexOf(next), 1);
+  }
+  return picks;
+}
+
 export type BuildInput = {
   /** News, money and explained articles, already grouped by story. */
   groups: Article[][];
   /** Editorials, op-eds, Text & Context and other opinion. Never grouped. */
   opinion: Article[];
+  /** The NYT's world reports. Never grouped, and never shown to the model. */
+  world?: Article[];
   /** Earlier lists, so no article is given twice. */
   previous: ReadingList[];
   date: string;
@@ -158,7 +179,7 @@ export type BuildInput = {
   now: Date;
 };
 
-export function buildList({ groups, opinion, previous, date, slot, now }: BuildInput): ReadingList {
+export function buildList({ groups, opinion, world = [], previous, date, slot, now }: BuildInput): ReadingList {
   const t = now.getTime();
   const within = (a: Article, hours: number) => t - time(a) <= hours * HOUR;
   const isFresh = (a: Article) => within(a, a.kind === "explained" ? EXPLAINED_HOURS : NEWS_HOURS);
@@ -219,6 +240,10 @@ export function buildList({ groups, opinion, previous, date, slot, now }: BuildI
     .filter((a) => !givenIn(a) && within(a, a.kind === "textcontext" ? TEXT_CONTEXT_HOURS : OPINION_HOURS))
     .sort(newestFirst);
 
+  const abroad = world
+    .filter((a) => !givenIn(a) && within(a, WORLD_HOURS))
+    .sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999) || newestFirst(a, b));
+
   const ofTopic = (topic: Group["topic"]) => fresh.filter((g) => g.topic === topic);
   const pickers: Partial<Record<SectionKey, (count: number) => Story[]>> = {
     news: (count) => ofTopic("news").slice(0, count).map((g) => g.story),
@@ -234,6 +259,13 @@ export function buildList({ groups, opinion, previous, date, slot, now }: BuildI
         count,
         (g) => corner(g.story.lead),
       ).map((g) => g.story),
+    world: (count) => {
+      const today = pickers.news!(PLAN[slot].news!);
+      const earlier = previous.flatMap((l) => l.sections).filter((s) => s.key !== "opinion");
+      const covered = [...today, ...earlier.flatMap((s) => s.stories)].flatMap((s) => [s.lead, ...s.also]);
+      const repeats = repeatsByWords(abroad, covered, groups.flat());
+      return pickWorld(abroad.filter((a) => !repeats.has(a) && !ABOUT_INDIA.test(a.title)), count).map((lead) => ({ lead, also: [] }));
+    },
     opinion: (count) => pickOpinion(pieces, count).map((lead) => ({ lead, also: [] })),
   };
 
@@ -247,12 +279,14 @@ export function buildList({ groups, opinion, previous, date, slot, now }: BuildI
   const rest: Section[] = [
     { key: "updates" as const, stories: [...leftNews.filter((s) => s.update), ...updates] },
     { key: "news" as const, stories: leftNews.filter((s) => !s.update) },
+    { key: "world" as const, stories: left(abroad.map((lead) => ({ lead, also: [] }))) },
     { key: "explained" as const, stories: left(ofTopic("explained").map((g) => g.story)) },
     { key: "money" as const, stories: left(ofTopic("money").map((g) => g.story)) },
     { key: "opinion" as const, stories: left(pieces.map((lead) => ({ lead, also: [] }))) },
   ].filter((s) => s.stories.length > 0);
 
-  const recent = [...groups.flat(), ...opinion].filter((a) => within(a, OPINION_HOURS));
+  const expected: Paper[] = PLAN[slot].world ? [...PAPERS, "The New York Times"] : PAPERS;
+  const recent = [...groups.flat(), ...opinion, ...world].filter((a) => within(a, OPINION_HOURS));
   return {
     date,
     slot,
@@ -260,6 +294,6 @@ export function buildList({ groups, opinion, previous, date, slot, now }: BuildI
     minutes: sections.flatMap((s) => s.stories).reduce((sum, s) => sum + MINUTES[s.lead.kind], 0),
     sections,
     rest,
-    missingPapers: PAPERS.filter((p) => !recent.some((a) => a.paper === p)),
+    missingPapers: expected.filter((p) => !recent.some((a) => a.paper === p)),
   };
 }
